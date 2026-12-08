@@ -12,9 +12,9 @@ It proves the workspace is not a string-theory toy: the same typed substrate —
 experiment/matrix machinery — hosts classical electromagnetism without forking
 `physis-core` or `physis-model`.
 
-It also earns a genuine **theorem**: in vacuum the wave speed is `1/√(ε₀μ₀)`,
-and that equals `c`. This is not stored as a fact; it is checked from the typed
-constants `ε₀`, `μ₀`, `c` in `physis-model::constants`.
+In isotropic Maxwell theory the wave speed is `1/√(εμ)`. Physis checks
+whether the typed constitutive inputs reproduce `c` to their printed
+precision. Changing the inputs can change the verdict.
 
 ## Objects
 
@@ -38,7 +38,7 @@ constants `ε₀`, `μ₀`, `c` in `physis-model::constants`.
 
 | id | meaning | class |
 |---|---|---|
-| `em.wave-speed-c` | EM waves travel at c | model-internal (vacuum, evaluated); fails in a medium |
+| `em.wave-speed-c` | EM waves travel at c | Checks the dimensionless residual in vacuum and isotropic media. The default glass-like medium fails. |
 | `em.gauss` | Gauss's law | model-internal on `maxwell-vacuum` (named domain: source-free massless Maxwell; verified numerically on a Coulomb field). `add-proca` appends `proca m2 A` and the Coulomb residual of `∇·E + m² φ` is the Proca mass term, so this cell fails. That is not a knob. Linear-medium Gauss stays a phenomenological macroscopic fact (encoding-wide). Ohm-circuit Gauss is lumped Q = CV (encoding-wide Holds) |
 | `em.faraday` | Faraday's law | model-internal on `maxwell-vacuum` (named domain: source-free homogeneous `dF=0`; verified numerically on a plane wave, and the closed magnetic flux of `B = dA` through the shared DEC 2-sphere vanishes). `add-monopole` appends `dF = *j_m` and both the plane-wave residual of `∇×E + ∂B/∂t + J_m` and the 2-complex flux (+1) are the magnetic current, so this cell fails. That is not a knob. `flip-orientation` appends `orientation flip` and the Stokes pairing breaks (flux −2), so this cell fails while `d² = 0` still holds: the flux check is not a relabeled simplex identity. `add-boundary` appends `boundary open` and no closed flux exists, so this cell is inapplicable with the quantified Stokes term (−1). Neither is a knob. Linear-medium Faraday stays a phenomenological macroscopic fact (encoding-wide). Ohm-circuit Faraday is lumped KVL (named domain: lumped Kirchhoff voltage). `add-flux` appends `loop dPhi/dt` and the mesh residual of `∮E·dl + dΦ/dt` is `dB/dt × L²`, so this cell fails. That is not a knob |
 | `em.ampere` | Ampère–Maxwell law | model-internal (vacuum: verified numerically on a plane wave); phenomenological in a medium |
@@ -105,18 +105,33 @@ rejection rides on the existing machinery: `add-sign-flip` breaks `d²`
 at the dec level, and `flip-orientation` breaks the Stokes pairing
 (flux −2) at the EM evaluator level while `d² = 0` still holds.
 
-## The theorem
+## Vacuum wave-speed consistency
 
-`physis_model::constants` encodes `ε₀` and `μ₀` as typed quantities with the
-correct SI dimensions. Then
+For isotropic inputs the evaluator forms `ε·μ·c²` as a
+`Qty<Dimensionless>`, with `ε = ε₀ ε_r` and `μ = μ₀ μ_r`. It reports
+the signed residual from one. A finite residual with magnitude at most
+`1e-11` holds. A larger magnitude fails and a non-finite result is
+undecidable. Run `physis why em.wave-speed-c` to see the residual and limit.
 
+With the CODATA 2018 printed values and exact SI `c`, the residual is
+`−4.34 × 10⁻¹⁴` in binary64. Allowing half of each last printed decimal
+digit gives a product residual range of approximately
+`[−9.6694 × 10⁻¹², +9.5824 × 10⁻¹²]`. The comparison limit rounds this
+print precision up. CODATA derives `ε₀ = 1/(μ₀c²)`, so agreement tests
+internal consistency. An independent measurement of propagation would
+require separate observations. [CODATA 2018, Table XXXI](https://physics.nist.gov/cuu/pdf/JPCRD2018CODATA.pdf#page=47) · [NIST archived values](https://physics.nist.gov/cuu/Constants/ArchiveASCII/allascii_2018.txt)
+
+```sh
+cargo run --quiet --locked -p physis -- --json --role explorer conditions \
+  linear-medium em.wave-speed-c epsilon_r=1,1.0000000001,2.25
 ```
-ε₀ · μ₀ · c²   :  Qty<Dimensionless>
-```
 
-type-checks (the units cancel by construction) and evaluates to `1` to CODATA
-precision. That *is* `1/√(ε₀μ₀) = c`. The `em.wave-speed-c` claim reports it as
-a model-internal evaluated claim in vacuum.
+The three values give `holds`, `fails` and `fails`, respectively.
+The former evaluator treated the middle value as vacuum. For a control
+on the vacuum constants themselves, run
+`cargo test -p physis-theory wave_speed_rejects_changed_typed_vacuum_constants`.
+Raising the typed permittivity by one part in 10⁸ gives a residual of
+`+9.99996 × 10⁻⁹` and fails.
 
 ## Knob → verdict
 

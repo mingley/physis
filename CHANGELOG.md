@@ -30,6 +30,12 @@ The project keeps `unsafe`-free pure Rust and honest epistemic tags.
   differential hypotheses outside the polynomial fragment. No
   Einstein-equation proof is claimed.
 
+- `em.wave-speed-c` now decides the isotropic wave-speed verdict from
+  the typed product `εμc²` and reports its signed residual and tolerance.
+  A one-part-in-10⁸ perturbation to vacuum permittivity previously passed.
+  The comparison checks consistency of the printed CODATA 2018 inputs.
+  [Precision and replay](specs/008-electromagnetism.md#vacuum-wave-speed-consistency)
+
 - **C4.3: named GR geometry computation.** New
   `gr.schwarzschild-reciprocal` claim on `general-relativity`:
   `g_tt·g_rr = −1` sampled at 8 points over `[r_min, 10M]`

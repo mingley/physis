@@ -65,6 +65,15 @@ one-sigma interval is not a rigorous bound or a universal exclusion rule.
 Preserve existing receipt semantics; a new statistical interpretation needs
 an explicit contract and tests.
 
+**EM recheck.** `em.wave-speed-c` now detects a one-part-in-10⁸ error in
+the typed vacuum permittivity. Run `physis why em.wave-speed-c` to see
+the signed residual. [Wave-speed comparison and control](specs/008-electromagnetism.md#vacuum-wave-speed-consistency)
+
+**Open check for `em.ampere`.** The vacuum branch computes a plane-wave
+residual and then constructs `holds` unconditionally. Feed it a field
+with a known nonzero Ampère residual and verify that the verdict changes
+while the source-free plane wave still passes.
+
 ## Physics and language: deepen, do not collect examples
 
 | Task | Depends on | Implementation surface | Acceptance condition |

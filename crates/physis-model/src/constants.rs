@@ -3523,6 +3523,12 @@ pub fn mu0() -> Qty<physis_core::SI<typenum::P1, typenum::P1, typenum::N2, typen
     Qty::new(1.256_637_062_12e-6)
 }
 
+/// Absolute tolerance for the dimensionless product `ε₀ μ₀ c²` near one.
+/// Half of the last printed digits of CODATA 2018 ε₀ and μ₀ contribute
+/// about 5.65e-12 and 3.98e-12. Rounding their sum up also covers binary64
+/// arithmetic. See `specs/008-electromagnetism.md` for the print bounds.
+pub const VACUUM_WAVE_PRODUCT_TOLERANCE: f64 = 1e-11;
+
 /// Fermi coupling constant G_F, as a typed energy⁻² quantity (SI J⁻²).
 ///
 /// The measured value is `G_F/(ħc)³ = 1.166_378_7e-5 GeV⁻²`; converted to SI
@@ -3583,7 +3589,7 @@ mod tests {
         // equals 1. The type annotation compiles only if the units cancel.
         let one: Qty<Dimensionless> = epsilon0() * mu0() * C * C;
         assert!(
-            (one.value() - 1.0).abs() < 1e-6,
+            (one.value() - 1.0).abs() <= VACUUM_WAVE_PRODUCT_TOLERANCE,
             "ε₀·μ₀·c² = {} (should be 1)",
             one.value()
         );

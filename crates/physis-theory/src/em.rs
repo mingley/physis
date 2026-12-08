@@ -6,8 +6,8 @@
 //! forking the core. See `specs/007-reuse-domains.md` and
 //! `specs/008-electromagnetism.md`.
 //!
-//! The flagship claim is mechanical, not a table: in vacuum the wave speed is
-//! `1/√(ε₀μ₀) = c` (checked in `physis_model::constants`). In a linear medium
+//! The vacuum wave-speed check compares the typed product `ε₀μ₀c²` with one
+//! at the precision of the printed CODATA constants. In a linear medium
 //! the refractive index `n = √(ε_r μ_r)` slows light below `c` and selects a
 //! rest frame, so the wave-speed and Lorentz-invariance claims flip. The
 //! constitutive law lives on the IR package. Tellegen magnetoelectric mixing
@@ -34,9 +34,9 @@ use physis_core::claim::{Claim, ClaimClass, Verdict};
 use physis_core::error::CoreError;
 use physis_core::id::LayerId;
 use physis_core::knob::{KnobDomain, KnobSpec, KnobValue, Knobbed};
-use physis_core::ParameterOrigin;
+use physis_core::{Dimensionless, ParameterOrigin, Qty};
 use physis_ir::{apply_mutation, parse_package, render_package, PackageMutation, TheoryPackage};
-use physis_model::constants::{epsilon0, mu0, C};
+use physis_model::constants::{epsilon0, mu0, C, VACUUM_WAVE_PRODUCT_TOLERANCE};
 use physis_model::{GaugeGroup, Manifold, SimpleGroup, Species, Spectrum, World};
 
 use crate::critique::{report_from_rows, ExperimentReport};
@@ -76,6 +76,27 @@ pub fn em_rows() -> [&'static str; 8] {
 
 fn refractive_index(epsilon_r: f64, mu_r: f64) -> f64 {
     (epsilon_r * mu_r).sqrt()
+}
+
+fn isotropic_wave_speed(claim: &Claim, product: Qty<Dimensionless>) -> Verdict {
+    let residual = product.value() - 1.0;
+    if !residual.is_finite() {
+        return Verdict::undecidable(claim, "non-finite ε·μ·c² in the wave-speed check");
+    }
+    let verdict = if residual.abs() <= VACUUM_WAVE_PRODUCT_TOLERANCE {
+        Verdict::holds(
+            claim,
+            "wave speed agrees with c at the precision of the constitutive inputs",
+        )
+    } else {
+        Verdict::fails(
+            claim,
+            "the constitutive inputs give a wave speed inconsistent with c",
+        )
+    };
+    verdict.with_evidence([format!(
+        "ε·μ·c² − 1 = {residual:+.8e} (dimensionless, absolute tolerance {VACUUM_WAVE_PRODUCT_TOLERANCE:.1e})"
+    )])
 }
 
 // A vacuum plane wave travelling along +x in natural units (c = k = ω = 1):
@@ -425,12 +446,7 @@ fn eval_em(
     let vacuum = is_vacuum(epsilon_r, mu_r) && !tellegen && !chiral;
     match claim.id_str() {
         WAVE_SPEED_C => {
-            if vacuum {
-                Verdict::holds(claim, "wave speed is 1/√(ε₀μ₀) = c").with_evidence([format!(
-                    "ε₀·μ₀·c² = {:.6} (dimensionless, = 1)",
-                    epsilon0().value() * mu0().value() * C.value() * C.value()
-                )])
-            } else if chiral {
+            if chiral {
                 let (nl, nr) = constitutive_indices(epsilon_r, mu_r, false, true);
                 Verdict::fails(
                     claim,
@@ -447,10 +463,9 @@ fn eval_em(
                     ),
                 )
             } else {
-                Verdict::fails(
-                    claim,
-                    format!("v = c/n with n = {n:.3}; light is slower than c in the medium"),
-                )
+                let epsilon = epsilon0() * epsilon_r;
+                let mu = mu0() * mu_r;
+                isotropic_wave_speed(claim, epsilon * mu * C * C)
             }
         }
         GAUSS => {
@@ -1501,11 +1516,9 @@ pub fn em_vacuum() -> ExperimentReport {
     report_from_rows(
         "em-vacuum",
         "Electromagnetism lab",
-        "Does the same typed substrate that hosts the string-critique lab also \
-         host classical electromagnetism — and does the vacuum wave speed come \
-         out as a theorem (1/√(ε₀μ₀) = c) that a medium can mechanically break?",
-        "Maxwell's equations are encoded facts here; the vacuum wave speed and \
-         charge conservation are theorems of the encoding. A linear medium is a \
+        "Do the typed constitutive inputs reproduce c in vacuum, and how does a medium change the wave speed?",
+        "The wave-speed residual checks the consistency of the encoded constants. \
+         Charge conservation follows within the encoding. A linear medium is a \
          knob-controlled effective description, not new fundamental physics. \
          Lumped KCL is the ohm-circuit IR netlist (`add-tline` is an IR fork, \
          not a knob). Lumped KVL is Faraday on that netlist (`add-flux` is an \
@@ -1514,8 +1527,8 @@ pub fn em_vacuum() -> ExperimentReport {
          vacuum IR (`add-monopole` and `add-proca` are IR forks, not constitutive knobs).",
         vec![
             "`holds` / `fails` are internal to the encoding.".into(),
-            "Vacuum wave speed is a theorem: ε₀·μ₀·c² = 1 (typed, checked).".into(),
-            "A medium with n > 1 slows light and selects a rest frame, so wave-speed and Lorentz-invariance fail.".into(),
+            "CODATA derives ε₀ from μ₀ and exact c. The vacuum comparison tests the consistency of the printed inputs.".into(),
+            "The default glass has n = 1.5. Its wave-speed and Lorentz-invariance checks both fail.".into(),
             "`hypothesize linear-medium`: add-tellegen and add-chiral are IR, not set.".into(),
             "`hypothesize maxwell-vacuum`: add-monopole and add-proca are IR, not set.".into(),
             "`hypothesize ohm-circuit`: add-tline and add-flux are IR, not set.".into(),
@@ -1536,11 +1549,48 @@ mod tests {
     }
 
     #[test]
-    fn vacuum_wave_speed_is_a_theorem() {
+    fn vacuum_wave_speed_is_an_executed_consistency_check() {
         let v = MaxwellVacuum::default();
-        assert_eq!(verdict(&v, WAVE_SPEED_C), VerdictKind::Holds);
+        let claim = v
+            .claims()
+            .into_iter()
+            .find(|c| c.id_str() == WAVE_SPEED_C)
+            .unwrap();
+        let result = v.evaluate(&claim);
+        assert_eq!(result.kind, VerdictKind::Holds);
+        assert_eq!(result.class, ClaimClass::ModelInternal);
+        assert_eq!(
+            result.derivation(),
+            physis_core::DerivationAssurance::Executed
+        );
+        assert_eq!(
+            result.empirical(),
+            physis_core::EmpiricalStatus::NotApplicable
+        );
         assert_eq!(verdict(&v, LORENTZ_INVARIANCE), VerdictKind::Holds);
         assert_eq!(verdict(&v, CHARGE_CONSERVATION), VerdictKind::Holds);
+    }
+
+    #[test]
+    fn wave_speed_rejects_changed_typed_vacuum_constants() {
+        let claim = em_claims()
+            .into_iter()
+            .find(|c| c.id_str() == WAVE_SPEED_C)
+            .unwrap();
+        for product in [
+            (epsilon0() * 1.000_000_01) * mu0() * C * C,
+            epsilon0() * (mu0() * 0.999_999_99) * C * C,
+        ] {
+            assert_eq!(
+                isotropic_wave_speed(&claim, product).kind,
+                VerdictKind::Fails
+            );
+        }
+        let invalid = (epsilon0() * f64::NAN) * mu0() * C * C;
+        assert_eq!(
+            isotropic_wave_speed(&claim, invalid).kind,
+            VerdictKind::Undecidable
+        );
     }
 
     #[test]
@@ -1629,6 +1679,12 @@ mod tests {
         assert_eq!(verdict(&m, WAVE_SPEED_C), VerdictKind::Holds);
         assert_eq!(verdict(&m, LORENTZ_INVARIANCE), VerdictKind::Holds);
         assert_eq!(verdict(&m, CONSTITUTIVE_LINEAR), VerdictKind::Holds);
+        // Both indices rounded to vacuum in the old comparison. Only the
+        // smaller material change fits the precision of the printed constants.
+        m.set("epsilon_r", KnobValue::Float(1.0 + 1e-12)).unwrap();
+        assert_eq!(verdict(&m, WAVE_SPEED_C), VerdictKind::Holds);
+        m.set("epsilon_r", KnobValue::Float(1.0 + 1e-10)).unwrap();
+        assert_eq!(verdict(&m, WAVE_SPEED_C), VerdictKind::Fails);
     }
 
     #[test]
