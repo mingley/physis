@@ -65,15 +65,20 @@ pub struct SourceLocator {
 }
 
 impl SourceLocator {
-    /// True when at least one precise anchor is present.
+    /// True when a page or at least one nonblank textual anchor is present.
     pub fn is_precise(&self) -> bool {
         self.page.is_some()
-            || self.equation.is_some()
-            || self.figure.is_some()
-            || self.table.is_some()
-            || self.dataset_range.is_some()
-            || self.experiment.is_some()
-            || self.section.is_some()
+            || [
+                &self.section,
+                &self.equation,
+                &self.figure,
+                &self.table,
+                &self.dataset_range,
+                &self.experiment,
+            ]
+            .into_iter()
+            .flatten()
+            .any(|anchor| !anchor.trim().is_empty())
     }
 }
 
@@ -118,7 +123,7 @@ impl SourceRecord {
         }
         if !locator.is_precise() {
             return Err(ProvenanceError::VagueLocator(
-                "no page/section/equation/figure/table/dataset/experiment".into(),
+                "expected a page or a nonblank section, equation, figure, table, dataset range or experiment".into(),
             ));
         }
         let version = version.into();
@@ -185,6 +190,43 @@ mod tests {
         )
         .unwrap_err();
         assert!(matches!(err, ProvenanceError::VagueLocator(_)));
+    }
+
+    #[test]
+    fn blank_text_cannot_anchor_a_source_record() {
+        let mut locator = SourceLocator {
+            page: None,
+            section: Some(" ".into()),
+            equation: Some(String::new()),
+            figure: Some("\t".into()),
+            table: Some(" ".into()),
+            dataset_range: Some("\n".into()),
+            experiment: Some("  ".into()),
+        };
+        let record = |locator| {
+            SourceRecord::new(
+                Citation {
+                    work: "CODATA 2018".into(),
+                    edition: "2018".into(),
+                },
+                "2018",
+                locator,
+                ArtifactId::of(b"table"),
+                None,
+            )
+        };
+        assert!(matches!(
+            record(locator.clone()),
+            Err(ProvenanceError::VagueLocator(_))
+        ));
+        locator.table = Some("XXXI".into());
+        let mut valid = record(locator).unwrap();
+        assert!(valid.recheck().is_ok());
+        valid.locator.table = None;
+        assert!(matches!(
+            valid.recheck(),
+            Err(ProvenanceError::VagueLocator(_))
+        ));
     }
 
     #[test]

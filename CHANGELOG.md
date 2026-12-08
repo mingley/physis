@@ -123,6 +123,10 @@ The project keeps `unsafe`-free pure Rust and honest epistemic tags.
   no trust tier is promoted. The dataset is the measured residual,
   not the total and not Clemence's Table I 43.03.
 
+- Source records now require a page or a nonblank textual locator.
+  A record containing only whitespace in its source fields previously
+  passed both construction and rechecking.
+
 ### Constants
 
 - **C1.4: stored reduced Planck constant.** New `hbar` ledger entry:
