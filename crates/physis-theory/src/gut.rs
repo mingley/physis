@@ -16,10 +16,10 @@
 //!   the MSSM predicts ≈0.231 and holds as a heuristic. The companion
 //!   `gut.weinberg-angle-mz-interval` asks two questions of that centre:
 //!   interval-subset of the sourced PDG 2022 `α_s` / `α_em⁻¹` one-sigma
-//!   hulls against the PDG mixing-angle hull, and the exact
-//!   Gaussian NLL of the algebraic centre rounded to the PDG `10^{-5}`
-//!   scale versus the PDG σ. `physis enclose` independently parses the
-//!   input-interval endpoints; that is not P3N. Super-K
+//!   hulls against the PDG 2024 all-data fit for the MS-bar angle, and a
+//!   one-dimensional Gaussian NLL of the centre rounded to five decimal
+//!   places using the quoted fit uncertainty. `physis enclose` independently
+//!   parses the input-interval endpoints; that is not P3N. Super-K
 //!   is a one-sided limit and is not that Gaussian. Overlap is not
 //!   containment. The 3% heuristic hit stays on `gut.weinberg-angle-mz`.
 //!   Complementary `gut.coupling-unification-interval` predicts `α_3(M_Z)`
@@ -539,8 +539,8 @@ impl Theory for Su5Gut {
                 let rec = EmpiricalReceipt::compare_gaussian(envelope, &dataset, Some(nll_x));
                 let mut evidence = vec![
                     format!(
-                        "one-loop GQW algebraic centre {centre} enclosed by PDG 2022 α_s and α_em^{{-1}} one-sigma hulls {envelope} vs {} hull",
-                        dataset.id
+                        "one-loop GQW algebraic centre {centre} enclosed by PDG 2022 α_s and α_em^{{-1}} one-sigma hulls {envelope} vs {} hull {}",
+                        dataset.id, dataset.statistical
                     ),
                     format!(
                         "inputs {} and {}; interval-subset excluded={} compatible={} inconclusive={} (input σ is not a remainder certificate)",
@@ -552,7 +552,7 @@ impl Theory for Su5Gut {
                 ];
                 if let Some(nll) = rec.nll {
                     evidence.push(format!(
-                        "gaussian NLL of the PDG-scale rounding {nll_x} vs PDG σ = {nll} (not P3N)"
+                        "gaussian NLL (one-dimensional approximation) = {nll} at {nll_x} for the PDG 2024 all-data MS-bar fit"
                     ));
                 }
                 let v = if rec.excluded {
@@ -650,7 +650,7 @@ impl Theory for Su5Gut {
                 let rec = EmpiricalReceipt::compare_gaussian(envelope, &dataset, Some(nll_x));
                 let mut evidence = vec![
                     format!(
-                        "one-loop α_3 algebraic centre {centre} enclosed by PDG 2024 sin²θ_W and PDG 2022 α_em^{{-1}} one-sigma hulls {envelope} vs {} hull",
+                        "one-loop α_3 algebraic centre {centre} enclosed by PDG 2024 all-data MS-bar sin²θ_W and PDG 2022 α_em^{{-1}} one-sigma hulls {envelope} vs {} hull",
                         dataset.id
                     ),
                     format!(
@@ -715,7 +715,7 @@ impl Theory for Su5Gut {
                 let rec = EmpiricalReceipt::compare_gaussian(envelope, &dataset, Some(nll_x));
                 let mut evidence = vec![
                     format!(
-                        "one-loop α_em^{{-1}} algebraic centre {centre} enclosed by PDG 2024 sin²θ_W and PDG 2022 α_s one-sigma hulls {envelope} vs {} hull",
+                        "one-loop α_em^{{-1}} algebraic centre {centre} enclosed by PDG 2024 all-data MS-bar sin²θ_W and PDG 2022 α_s one-sigma hulls {envelope} vs {} hull",
                         dataset.id
                     ),
                     format!(
@@ -1099,24 +1099,15 @@ mod tests {
             u.evidence
         );
         let susy_nll = u.statistical_nll().expect("PDG Gaussian NLL under MSSM");
-        fn parse_ratio(s: &str) -> physis_numeric::Ratio {
-            if let Some((n, d)) = s.split_once('/') {
-                physis_numeric::Ratio::new(n.parse().unwrap(), d.parse().unwrap())
-            } else {
-                physis_numeric::Ratio::int(s.parse().unwrap())
-            }
-        }
-        assert!(
-            parse_ratio(susy_nll) < parse_ratio(min_nll),
-            "MSSM centre should be closer to PDG than minimal SU(5): {susy_nll} vs {min_nll}"
-        );
+        assert_eq!(min_nll, "1404225/8");
+        assert_eq!(susy_nll, "81/2");
         assert_ne!(u.derivation(), DerivationAssurance::CertifiedNumeric);
         // Heuristic folklore can still hold while the input-interval receipt is too coarse.
         assert_eq!(verdict(&g, GUT_WEINBERG_ANGLE_MZ).kind, VerdictKind::Holds);
     }
 
     #[test]
-    fn coupling_unification_interval_excludes_minimal_su5_and_is_too_coarse_for_mssm() {
+    fn coupling_unification_intervals_for_minimal_su5_and_mssm_miss_the_pdg_hull() {
         use physis_core::EmpiricalStatus;
         let mut g = Su5Gut::default();
         let v = verdict(&g, GUT_COUPLING_UNIFICATION_INTERVAL);
@@ -1147,7 +1138,7 @@ mod tests {
         assert!(
             v.evidence
                 .iter()
-                .any(|e| e.contains("algebraic centre") && e.contains("5450000000/76612068711")),
+                .any(|e| e.contains("algebraic centre") && e.contains("10900000000/153404164479")),
             "evidence: {:?}",
             v.evidence
         );
@@ -1177,27 +1168,18 @@ mod tests {
         );
         g.set("supersymmetric", KnobValue::Bool(true)).unwrap();
         let u = verdict(&g, GUT_COUPLING_UNIFICATION_INTERVAL);
-        assert_eq!(u.kind, VerdictKind::Undecidable);
-        assert_eq!(u.empirical(), EmpiricalStatus::Inconclusive);
+        assert_eq!(u.kind, VerdictKind::Fails);
+        assert_eq!(u.empirical(), EmpiricalStatus::Excluded);
         assert!(
             u.evidence
                 .iter()
-                .any(|e| e.contains("algebraic centre") && e.contains("10000000/85599219")),
+                .any(|e| e.contains("algebraic centre") && e.contains("20000000/171582291")),
             "evidence: {:?}",
             u.evidence
         );
         let susy_nll = u.statistical_nll().expect("PDG Gaussian NLL under MSSM");
-        fn parse_ratio(s: &str) -> physis_numeric::Ratio {
-            if let Some((n, d)) = s.split_once('/') {
-                physis_numeric::Ratio::new(n.parse().unwrap(), d.parse().unwrap())
-            } else {
-                physis_numeric::Ratio::int(s.parse().unwrap())
-            }
-        }
-        assert!(
-            parse_ratio(susy_nll) < parse_ratio(min_nll),
-            "MSSM centre should be closer to PDG α_s than minimal SU(5): {susy_nll} vs {min_nll}"
-        );
+        assert_eq!(min_nll, "1352");
+        assert_eq!(susy_nll, "169/162");
         assert_ne!(u.derivation(), DerivationAssurance::CertifiedNumeric);
         assert_eq!(
             verdict(&g, GUT_COUPLING_UNIFICATION).kind,
@@ -1237,7 +1219,7 @@ mod tests {
         assert!(
             v.evidence
                 .iter()
-                .any(|e| e.contains("algebraic centre") && e.contains("54500000000/705939219")),
+                .any(|e| e.contains("algebraic centre") && e.contains("109000000000/1413537291")),
             "evidence: {:?}",
             v.evidence
         );
@@ -1267,7 +1249,7 @@ mod tests {
         assert!(
             u.evidence
                 .iter()
-                .any(|e| e.contains("algebraic centre") && e.contains("100000000/788751")),
+                .any(|e| e.contains("algebraic centre") && e.contains("200000000/1581039")),
             "evidence: {:?}",
             u.evidence
         );

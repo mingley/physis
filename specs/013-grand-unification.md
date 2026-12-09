@@ -39,9 +39,9 @@ empirically refuted — exactly the epistemic honesty the project is built on.
 | `gut.charge-quantization` | `Tr Q = 0` over the multiplet forces quantized charge | **executed** (`ΣY`, already the grav anomaly; not a second P3N) |
 | `gut.weinberg-angle` | `sin²θ_W = 3/8` at unification | **exact Ratio** / P3N, not GQW at `M_Z`. Domain: unification-scale |
 | `gut.weinberg-angle-mz` | GQW running of that 3/8 down to `M_Z` matches 0.231 | **computed** (one-loop RGE), knob-sensitive, `heuristic`. Domain: `M_Z` |
-| `gut.weinberg-angle-mz-interval` | the same one-loop *algebraic* centre, enclosed by sourced PDG 2022 `α_s` / `α_em⁻¹` one-sigma hulls, vs the PDG mixing-angle hull **and** the exact Gaussian NLL of that centre rounded to PDG `10^{-5}` vs PDG σ | **empirical receipt** (interval-subset) plus **statistical computed** (not P3N). Minimal SU(5) **excluded**; one-loop MSSM **inconclusive** (input-σ hull overlaps `10^{-5}` but is not contained). MSSM has the smaller NLL. The heuristic 3% cell can still hold. Super-K is not this Gaussian. Not GUT-scale `3/8`. Domain: `M_Z` |
+| `gut.weinberg-angle-mz-interval` | the same one-loop *algebraic* centre, enclosed by sourced PDG 2022 `α_s` / `α_em⁻¹` one-sigma hulls, vs the PDG mixing-angle hull **and** the exact Gaussian NLL of that centre rounded to PDG `10^{-5}` vs PDG σ | **empirical receipt** (interval-subset) plus **statistical computed** (not P3N). Minimal SU(5) **excluded**; one-loop MSSM **inconclusive** (the input-σ hull partly overlaps the all-data fit interval). MSSM has the smaller NLL. The heuristic 3% cell can still hold. Super-K is not this Gaussian. Not GUT-scale `3/8`. Domain: `M_Z` |
 | `gut.coupling-unification` | the three couplings meet at one scale | **computed** (one-loop RGE), knob-sensitive |
-| `gut.coupling-unification-interval` | the same one-loop *algebraic* `α_3(M_Z)` centre, enclosed by sourced PDG 2024 `sin²θ_W` / PDG 2022 `α_em⁻¹` one-sigma hulls, vs the PDG `α_s` hull **and** the exact Gaussian NLL of that centre rounded to PDG `10^{-4}` vs PDG σ | **empirical receipt** (interval-subset) plus **statistical computed** (not P3N). Minimal SU(5) **excluded**; one-loop MSSM **inconclusive** (input-σ hull overlaps `α_s` but is not contained). Complementary to GQW (predicts `α_3` from the mixing angle, not the mixing angle from `α_s`). The heuristic 3% cell can still hold. Not GUT-scale `3/8`. Domain: `M_Z` |
+| `gut.coupling-unification-interval` | the same one-loop *algebraic* `α_3(M_Z)` centre, enclosed by sourced PDG 2024 `sin²θ_W` / PDG 2022 `α_em⁻¹` one-sigma hulls, vs the PDG `α_s` hull **and** the exact Gaussian NLL of that centre rounded to PDG `10^{-4}` vs PDG σ | **empirical receipt** (interval-subset) plus **statistical computed** (not P3N). Both one-loop predictions lie below the PDG one-sigma `α_s` interval. Complementary to GQW (predicts `α_3` from the mixing angle, not the mixing angle from `α_s`). The heuristic 3% cell can still hold. Not GUT-scale `3/8`. Domain: `M_Z` |
 | `gut.inverse-alpha-em-mz-interval` | the same one-loop *algebraic* `α_em⁻¹(M_Z)` centre, enclosed by sourced PDG 2024 `sin²θ_W` / PDG 2022 `α_s` one-sigma hulls, vs the PDG `α_em⁻¹` hull **and** the exact Gaussian NLL of that centre rounded to PDG `10^{-3}` vs PDG σ | **empirical receipt** (interval-subset) plus **statistical computed** (not P3N). Minimal SU(5) **excluded**; one-loop MSSM **excluded** (input-σ hull is disjoint from the tight PDG `α_em⁻¹` hull). Complementary to GQW and `α_3` (predicts `α_em⁻¹` from `α_s` and the mixing angle). The heuristic 3% `α_3` cell can still hold. Not GUT-scale `3/8`. Domain: `M_Z` |
 | `gut.proton-decay-viable` | predicted `τ_p` consistent with experiment | knob-sensitive (tied to computed `M_GUT`), `heuristic` |
 | `gut.proton-lifetime-sk` | dim-6 `τ/B(p→e+π0)` from `M_GUT^4` vs Super-Kamiokande **dataset** | **empirical receipt**. Takenaka et al. Phys. Rev. D 102, 112011 (2020), 90% CL `> 2.4×10³⁴ yr`. Minimal SU(5) **excluded**; MSSM dim-6 **compatible**. Decade envelope for missing matrix elements. Not P3N, not dim-5, not `p→μ+π0`. Domain: `p→e+π0` / dim-6 / Super-K 90% CL. |
@@ -105,10 +105,16 @@ PDG 2022 `α_em⁻¹` hull, compared to the registered PDG `α_s(M_Z)` hull
 under the interval-subset rule, **and** the exact Gaussian NLL of that
 centre rounded to four decimal places versus the PDG σ. Complementary
 to GQW, which uses `α_s` to predict the mixing angle. Compatible means
-the prediction lies inside the data. Minimal SU(5) is **excluded**. The
-one-loop MSSM enclosure overlaps the PDG `α_s` hull but is not contained
-in it, so the cell is **undecidable** / `inconclusive` while the
-heuristic 3% cell can still **hold**. Not P3N, not GUT-scale `3/8`.
+the prediction lies inside the data. Both one-loop enclosures fall below
+the PDG interval. For the MSSM the upper endpoint is
+`1750000000/14957548497 ≈ 0.1169977821`, about `0.00000222` below the
+PDG lower endpoint of `0.1170`. The lab therefore reports `excluded`
+under its one-sigma rule. Holding the prediction fixed, the two
+intervals first touch at a data half-width of `1.00246432σ`
+(`(0.1179 − upper endpoint) / 0.0009`). This comparison accounts for
+the listed input uncertainties only. Threshold corrections and
+higher-loop terms can shift the prediction. The separate 3% heuristic
+still holds for the MSSM.
 
 `gut.inverse-alpha-em-mz-interval` is the third vertex: the same
 one-loop algebraic centre (a π-free `Ratio` of recorded PDG `α_s` and
@@ -150,8 +156,10 @@ algebraic centre (a π-free `Ratio` of recorded PDG `α_em⁻¹` and `α_s`)
 enclosed by the sourced PDG 2022 one-sigma hulls of those inputs
 (`α_s(M_Z) = 0.1179(9)`, `α_em⁻¹(M_Z) = 127.951 ± 0.009`), compared to the
 registered PDG `sin²θ_W(M_Z)` hull under the interval-subset rule, **and**
-the exact Gaussian NLL of that centre rounded to five decimal places versus
-the PDG σ. Compatible means the prediction lies inside the data, not that
+the Gaussian negative log-likelihood (NLL) of that centre rounded to
+five decimal places. The lab uses a one-dimensional approximation,
+`(x − μ)²/(2σ²)`, with the quoted fit error and zero at the fitted centre.
+It omits the correlations of the full electroweak fit. Compatible means the prediction lies inside the data, not that
 the intervals merely overlap. The NLL is a `statistical computed` judgment,
 not P3N. `physis enclose` independently parses the input-interval endpoints
 as a canonical `Interval`; that is not `CertifiedNumeric` and is not P3N.
@@ -163,6 +171,35 @@ two-loop remainder certificate, and it is not the GUT-scale `3/8`.
 
 `set su5-gut supersymmetric true` flips the heuristic mixing-angle cell
 `fails → holds` and the interval cell `fails → undecidable`.
+
+### PDG 2024 weak-angle input
+
+Table 10.2 gives the MS-bar weak mixing angle at the Z mass.
+Table 10.8 reports `0.23129 ± 0.00004` for **all data** and
+`0.23122 ± 0.00008` for the **LHC** subset. The registered dataset
+uses all data. Its earlier `0.23122 ± 0.00001` matched neither row.
+[PDG Table 10.2, p. 7](https://pdg.lbl.gov/2024/reviews/rpp2024-rev-standard-model.pdf#page=7) · [PDG Table 10.8, p. 32](https://pdg.lbl.gov/2024/reviews/rpp2024-rev-standard-model.pdf#page=32)
+
+| One-loop comparison | Earlier listing | Corrected all-data fit |
+|---|---|---|
+| Minimal SU(5) predicts `sin²θ_W = 0.20759` (rounded) | excluded, NLL 2,791,884.5 | excluded, NLL 175,528.125 |
+| MSSM predicts `sin²θ_W = 0.23093` (rounded) | inconclusive, NLL 420.5 | inconclusive, NLL 40.5 |
+| MSSM predicts `α_s` using the weak angle as input | inconclusive, upper endpoint 0.11708492 | excluded, upper endpoint 0.11699778 |
+
+The first two verdicts compare the full input-uncertainty enclosures.
+The NLL scores only the rounded centre. Reproduce both directions with
+the same two settings.
+
+```sh
+physis --json --role explorer conditions su5-gut gut.weinberg-angle-mz-interval supersymmetric=false,true
+physis --json --role explorer conditions su5-gut gut.coupling-unification-interval supersymmetric=false,true
+```
+
+The dataset slug and formal claim IDs are stable. Earlier empirical
+receipts still decode with their original dataset hashes. Replaying an
+earlier journal that set `supersymmetric=true` reports `MISMATCH` on the
+corrected build because the recorded strong-coupling verdict differs.
+Use the original revision to reproduce that journal.
 
 ### Two-loop running
 
@@ -198,9 +235,9 @@ beta coefficients from SM to MSSM brings the computed `α_3(M_Z)` and
 `sin²θ_W(M_Z)` into agreement and raises `M_GUT`. The interval cell
 `gut.weinberg-angle-mz-interval` flips `fails → undecidable`: the sourced
 PDG input-σ hull now overlaps the mixing-angle measurement but is not
-contained in it. `gut.coupling-unification-interval` flips the same way
-against the PDG `α_s` hull. `gut.inverse-alpha-em-mz-interval` stays
-`fails` / `excluded` (NLL changes; kind and empirical status do not).
+contained in it. Both `gut.coupling-unification-interval` and
+`gut.inverse-alpha-em-mz-interval` report `fails` / `excluded` under
+either setting, with smaller centre NLLs under the MSSM.
 The Super-K cell
 `gut.proton-lifetime-sk` flips `fails → holds` on the empirical axis
 (`excluded → compatible`): the dim-6 `M_GUT^4` envelope sits below the

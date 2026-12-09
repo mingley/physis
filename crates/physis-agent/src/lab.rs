@@ -4415,8 +4415,9 @@ mod tests {
                 .iter()
                 .any(|d| d.claim == "gut.coupling-unification-interval"
                     && d.from == VerdictKind::Fails
-                    && d.to == VerdictKind::Undecidable),
-            "expected coupling-unification-interval Fails→Undecidable, got {diffs:?}"
+                    && d.to == VerdictKind::Fails
+                    && d.to_empirical.as_deref() == Some("excluded")),
+            "expected both one-loop strong-coupling intervals to miss the data: {diffs:?}"
         );
         assert!(
             diffs
@@ -4535,14 +4536,17 @@ mod tests {
             .to_string();
         assert!(after.contains("gut.weinberg-angle-mz-interval"), "{after}");
         assert!(
-            after.contains("gut.coupling-unification-interval"),
+            !after.contains("gut.coupling-unification-interval"),
             "{after}"
         );
         assert!(
             !after.contains("gut.inverse-alpha-em-mz-interval"),
             "one-loop inv-alpha-em stays excluded under MSSM, not too coarse: {after}"
         );
-        assert!(after.contains("count 2"), "{after}");
+        assert!(
+            after.lines().any(|line| line.trim() == "count 1"),
+            "{after}"
+        );
 
         let gaps = lab.exec(Command::Gaps).text().to_string();
         assert!(
@@ -4552,7 +4556,8 @@ mod tests {
             "{gaps}"
         );
         assert!(
-            gaps.lines()
+            !gaps
+                .lines()
                 .any(|l| l.contains("gut.coupling-unification-interval")
                     && l.contains("tighter-enclosure")),
             "{gaps}"
@@ -12766,7 +12771,7 @@ mod tests {
         );
         assert_eq!(
             a3_id.to_hex(),
-            "1ad86215fce82a37f806343448386d924c59c2abdc3f7c3a1b1cf77924fb997c"
+            "22d82c4e7d8185bb22ae7def8d01237908f7d42bf613ee8511b0c2d50341957e"
         );
         assert!(
             a3.contains("11b15a7f8fbfaab08c38b773cfaac930a13e0d77b021194a7c07676a083e8825"),
@@ -12802,12 +12807,12 @@ mod tests {
         );
         assert_ne!(
             invem_id.to_hex(),
-            "1ad86215fce82a37f806343448386d924c59c2abdc3f7c3a1b1cf77924fb997c",
+            "22d82c4e7d8185bb22ae7def8d01237908f7d42bf613ee8511b0c2d50341957e",
             "inv-alpha-em interval certificate is not the α_3 interval pin"
         );
         assert_eq!(
             invem_id.to_hex(),
-            "166b6853d0b9a21996e896fc7d13e7011309472f9201c21e61938ccf629b569b"
+            "86a7ad600bf3894481a6f7a877227b50d5217a7e153298ec1bd088895abd45b3"
         );
         assert!(
             invem.contains("cdee77621ca682a565cb75b277f5c583fd6dc179dccd3c523dc3d63375149f8a"),
@@ -13053,7 +13058,11 @@ mod tests {
             .text()
             .to_string();
         assert!(pdg.contains("pdg-2024-sin2theta"), "{pdg}");
-        assert!(pdg.contains("PDG Review"), "{pdg}");
+        assert!(pdg.contains("10.8 (p. 32)"), "{pdg}");
+        assert!(
+            pdg.contains("all data, MS-bar sin²θ_W(M_Z) = 0.23129(4)"),
+            "{pdg}"
+        );
 
         let als = lab
             .exec(Command::Cite {

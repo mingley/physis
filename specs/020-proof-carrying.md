@@ -710,9 +710,9 @@ identity; a slug-only review line is not P3S.
 | B. Lorentz interval | Same backends |
 | B2. Einstein composition | Same backends; `|w|<1` over ℝ remains the evaluator |
 | B3. Mass shell | Same bilinear form on `(E, p)`; typed rest-mass check remains the evaluator |
-| C. Interval-certified numeric | Independent `Interval::parse_display` of the GQW overlay on `gut.weinberg-angle-mz-interval`, the one-loop `α_3` overlay on `gut.coupling-unification-interval`, and the one-loop `α_em⁻¹` overlay on `gut.inverse-alpha-em-mz-interval` (not P3N, not `CertifiedNumeric`). GUT-scale `3/8` remains the `Ratio` / P3N identity, disjoint from the PDG `0.23122` hull |
+| C. Interval-certified numeric | Independent `Interval::parse_display` of the GQW overlay on `gut.weinberg-angle-mz-interval`, the one-loop `α_3` overlay on `gut.coupling-unification-interval`, and the one-loop `α_em⁻¹` overlay on `gut.inverse-alpha-em-mz-interval` (not P3N, not `CertifiedNumeric`). GUT-scale `3/8` remains the `Ratio` / P3N identity, disjoint from the PDG all-data `0.23129(4)` hull |
 | C2. Exact SM anomalies | Four chiral sums vanish as `Ratio`; hypercharges solved in Q (`checked_sqrt`); hydrogen `Q = T₃+Y` is exactly 0; GUT-scale `3/8` is `Ratio` / P3N, not Lean. Those cells name a `DomainOfValidity`. GUT `Tr Q` is `ΣY` already certified, not a second P3N. GQW at `M_Z` is not P3N |
-| D. Empirical comparison | `EmpiricalReceipt` against versioned PDG datasets **and** Super-K `p→e+π0`. Compatible is prediction ⊆ data; overlap without containment is inconclusive (`InsufficientPrecision`), not compatible. PDG `sin²θ_W(M_Z)`, `α_s(M_Z)`, and `α_em⁻¹(M_Z)` are Gaussians (`μ`, `σ` as Ratio); Super-K is a lower-limit hull, not a Gaussian, not P3N |
+| D. Empirical comparison | `EmpiricalReceipt` against versioned PDG datasets **and** Super-K `p→e+π0`. Compatible is prediction ⊆ data; overlap without containment is inconclusive (`InsufficientPrecision`), not compatible. PDG `sin²θ_W(M_Z)`, `α_s(M_Z)`, and `α_em⁻¹(M_Z)` use one-dimensional Gaussian approximations (`μ`, `σ` as Ratio); Super-K is a lower-limit hull, not a Gaussian, not P3N |
 | E. Open/conjectural | `predictivity.unique-vacuum` stays `Asserted`; the four encodings name distinct regimes; `prove` and `review` refuse it |
 
 ## Pure-Rust rule (revised)

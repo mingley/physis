@@ -127,6 +127,11 @@ The project keeps `unsafe`-free pure Rust and honest epistemic tags.
   A record containing only whitespace in its source fields previously
   passed both construction and rechecking.
 
+- Corrected the PDG 2024 MS-bar weak angle at the Z mass to the all-data
+  fit, `0.23129 ± 0.00004`. The new one-loop MSSM strong-coupling
+  enclosure falls just below the lab's one-sigma comparison interval.
+  [Source and before/after results](specs/013-grand-unification.md#pdg-2024-weak-angle-input)
+
 ### Constants
 
 - **C1.4: stored reduced Planck constant.** New `hbar` ledger entry:

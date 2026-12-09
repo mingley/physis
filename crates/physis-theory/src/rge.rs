@@ -66,7 +66,7 @@ fn strong_coupling_mz_ratio() -> Ratio {
         .expect("PDG 2022 α_s is a Gaussian")
 }
 
-/// Recorded PDG 2024 MS-bar `sin²θ_W(M_Z) = 0.23122` as a Ratio.
+/// PDG 2024 all-data MS-bar fit at the Z mass as a Ratio.
 fn weak_mixing_angle_sin2_mz_ratio() -> Ratio {
     pdg_2024_sin2theta()
         .gaussian_mu()
@@ -506,10 +506,7 @@ mod tests {
         let sm = GaugeRunning::standard_model();
         let mssm = GaugeRunning::mssm();
         let measured = sm.measured_sin2_mz();
-        assert!(
-            (measured - 0.231_21).abs() < 1e-6,
-            "PDG input drifted: {measured}"
-        );
+        assert_eq!(measured, weak_mixing_angle_sin2_mz_ratio().to_f64());
         let sm_pred = sm.predicted_sin2_mz();
         let mssm_pred = mssm.predicted_sin2_mz();
         assert!(
@@ -569,7 +566,7 @@ mod tests {
         let mssm_i = mssm.predicted_sin2_mz_interval();
         assert!(sm_i.contains(sm.predicted_sin2_mz_exact().enclosure()));
         assert!(mssm_i.contains(mssm.predicted_sin2_mz_exact().enclosure()));
-        let pdg = Interval::new(Ratio::new(23121, 100000), Ratio::new(23123, 100000));
+        let pdg = pdg_2024_sin2theta().statistical;
         assert!(
             sm_i.disjoint(pdg),
             "SU(5) input interval {sm_i} vs PDG {pdg}"
@@ -582,7 +579,7 @@ mod tests {
         assert_eq!(Interval::parse_display(&mssm_i.to_string()), Some(mssm_i));
         assert!(
             !mssm_i.disjoint(pdg) && !pdg.contains(mssm_i),
-            "one-loop MSSM with sourced PDG input σ overlaps 10^-5 but is not contained: {mssm_i} vs {pdg}"
+            "one-loop MSSM partially overlaps the all-data fit interval: {mssm_i} vs {pdg}"
         );
         assert!(!sm_i.contains(pdg) && !pdg.contains(sm_i));
         // The 3% folklore band is not this enclosure.
@@ -600,10 +597,10 @@ mod tests {
         let mssm = GaugeRunning::mssm();
         let sm_exact = sm.predicted_alpha3_mz_exact();
         let mssm_exact = mssm.predicted_alpha3_mz_exact();
-        assert_eq!(sm_exact, Ratio::new(5450000000, 76612068711));
-        assert_eq!(mssm_exact, Ratio::new(10000000, 85599219));
+        assert_eq!(sm_exact, Ratio::new(10900000000, 153404164479));
+        assert_eq!(mssm_exact, Ratio::new(20000000, 171582291));
         assert_eq!(sm_exact.round_to(10_000), Ratio::new(711, 10_000));
-        assert_eq!(mssm_exact.round_to(10_000), Ratio::new(1168, 10_000));
+        assert_eq!(mssm_exact.round_to(10_000), Ratio::new(1166, 10_000));
         let inv_em = inverse_alpha_em_mz_ratio();
         let s2 = weak_mixing_angle_sin2_mz_ratio();
         let c2 = Ratio::int(1) - s2;
@@ -616,7 +613,7 @@ mod tests {
         assert!(als.disjoint(sm_exact.enclosure()));
         assert!(
             als.disjoint(mssm_exact.enclosure()),
-            "one-loop MSSM α_3 centre sits below the PDG 1σ hull; overlap is the input-interval cell"
+            "one-loop MSSM α_3 centre sits below the PDG 1σ hull"
         );
     }
 
@@ -639,10 +636,8 @@ mod tests {
             "coupling-unification input interval Display must independently parse"
         );
         assert_eq!(Interval::parse_display(&mssm_i.to_string()), Some(mssm_i));
-        assert!(
-            !mssm_i.disjoint(pdg) && !pdg.contains(mssm_i),
-            "one-loop MSSM with sourced PDG input σ overlaps α_s but is not contained: {mssm_i} vs {pdg}"
-        );
+        assert_eq!(mssm_i.hi, Ratio::new(1_750_000_000, 14_957_548_497));
+        assert!(mssm_i.hi < pdg.lo, "MSSM {mssm_i} vs PDG α_s {pdg}");
         assert!(!sm_i.contains(pdg) && !pdg.contains(sm_i));
         let folklore = sm
             .predicted_alpha3_mz_exact()
@@ -658,10 +653,10 @@ mod tests {
         let mssm = GaugeRunning::mssm();
         let sm_exact = sm.predicted_inv_alpha_em_mz_exact();
         let mssm_exact = mssm.predicted_inv_alpha_em_mz_exact();
-        assert_eq!(sm_exact, Ratio::new(54500000000, 705939219));
-        assert_eq!(mssm_exact, Ratio::new(100000000, 788751));
-        assert_eq!(sm_exact.round_to(1000), Ratio::new(38601, 500));
-        assert_eq!(mssm_exact.round_to(1000), Ratio::new(126783, 1000));
+        assert_eq!(sm_exact, Ratio::new(109000000000, 1413537291));
+        assert_eq!(mssm_exact, Ratio::new(200000000, 1581039));
+        assert_eq!(sm_exact.round_to(1000), Ratio::new(77112, 1000));
+        assert_eq!(mssm_exact.round_to(1000), Ratio::new(126499, 1000));
         let alpha_s = strong_coupling_mz_ratio();
         let s2 = weak_mixing_angle_sin2_mz_ratio();
         let c2 = Ratio::int(1) - s2;

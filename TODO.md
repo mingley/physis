@@ -74,6 +74,12 @@ residual and then constructs `holds` unconditionally. Feed it a field
 with a known nonzero Ampère residual and verify that the verdict changes
 while the source-free plane wave still passes.
 
+**GUT weak-angle source check.** The PDG 2024 all-data row now fixes the
+fit centre and uncertainty. The one-loop MSSM strong-coupling enclosure
+misses the comparison interval by `0.00000222`. The size of the shift
+from threshold corrections relative to this gap is still unquantified here.
+[Source, numerical controls and reproduction commands](specs/013-grand-unification.md#pdg-2024-weak-angle-input)
+
 ## Physics and language: deepen, do not collect examples
 
 | Task | Depends on | Implementation surface | Acceptance condition |

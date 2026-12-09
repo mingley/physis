@@ -3457,9 +3457,9 @@ pub fn inverse_alpha_em_mz() -> Qty<Dimensionless> {
     Qty::new(127.951)
 }
 
-/// Weak mixing angle sin²θ_W at the Z mass (dimensionless, MS-bar), PDG.
+/// MS-bar weak mixing angle at the Z mass, PDG 2024 Table 10.8, all-data fit.
 pub fn weak_mixing_angle_sin2_mz() -> Qty<Dimensionless> {
-    Qty::new(0.231_21)
+    Qty::new(0.231_29)
 }
 
 /// Z boson mass in GeV (PDG), the reference scale for electroweak running.

@@ -946,10 +946,9 @@ mod tests {
 
     #[test]
     fn three_eighths_does_not_cover_weinberg_at_mz() {
-        // GUT-scale sin²θ_W = 3/8. Measured sin²θ_W(M_Z) ≈ 0.23122.
         let gut = Interval::point(Ratio::new(3, 8));
-        // 0.23122 as a rational enclosure 23122/100000 ± 1/100000
-        let mz = Interval::new(Ratio::new(23121, 100000), Ratio::new(23123, 100000));
+        // PDG 2024 all-data MS-bar fit at M_Z, 0.23129(4).
+        let mz = Interval::new(Ratio::new(23_125, 100_000), Ratio::new(23_133, 100_000));
         assert!(gut.disjoint(mz));
         // 3/8 = 0.375 is far from 0.231; this threshold cannot flip by ulp noise.
         assert_eq!(Ratio::new(3, 8), Ratio::new(6, 16));

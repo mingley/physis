@@ -113,14 +113,15 @@ MSSM. Minimal SU(5) is honestly **falsified** — it `fails`
 `gut.proton-lifetime-sk` compares the dim-6 `M_GUT^4` scaling to the
 registered Super-K `p→e+π0` Dataset (Takenaka et al. 2020): minimal SU(5)
 is **excluded**; MSSM dim-6 is **compatible**. That is not P3N. The PDG
-mixing-angle cell `gut.weinberg-angle-mz-interval` is a Gaussian NLL
-(`statistical computed`) of the algebraic GQW `Ratio` centre versus
-`σ = 10^{-5}` (the centre is rounded to that PDG scale for the
-likelihood), still not P3N; complementary `gut.coupling-unification-interval`
-is the same kind of NLL of the one-loop `α_3` centre versus PDG `α_s`;
-the third vertex `gut.inverse-alpha-em-mz-interval` is the NLL of the
-one-loop `α_em⁻¹` centre versus the tight PDG `α_em⁻¹` hull (one-loop
-MSSM is still excluded there). Super-K is not that Gaussian.
+mixing-angle cell `gut.weinberg-angle-mz-interval` compares each one-loop
+prediction to the 2024 all-data MS-bar fit, `0.23129 ± 0.00004`. It
+scores the predicted centre, rounded to five decimal places, using a
+one-dimensional Gaussian approximation. With MSSM matter the weak-angle
+enclosure partly overlaps the fit. In the reverse comparison,
+`gut.coupling-unification-interval` uses the weak angle to predict
+the strong coupling and its interval falls just below the PDG interval.
+`gut.inverse-alpha-em-mz-interval` predicts the inverse electromagnetic
+coupling from the other two inputs. [Reproduce the GUT comparisons](specs/013-grand-unification.md#pdg-2024-weak-angle-input)
 
 `physis epistemics` tallies the whole lab by class, derivation, and semantic
 assurance (currently hundreds of `executed` model-internal evaluations).

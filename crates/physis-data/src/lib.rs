@@ -43,8 +43,8 @@ pub struct Dataset {
 /// How a dataset enters a likelihood, if at all.
 ///
 /// Interval-subset is a hull comparison, not a Gaussian. Super-K's
-/// lower limit is that kind of object. A PDG mixing-angle measurement
-/// with a published central value and σ is a Gaussian.
+/// lower limit is that kind of object. The PDG mixing-angle fit uses a
+/// one-dimensional Gaussian approximation to its quoted centre and error.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum LikelihoodModel {
@@ -145,28 +145,34 @@ impl Dataset {
     }
 }
 
-/// PDG 2024 MS-bar `sin²θ_W(M_Z)` as a versioned dataset artifact.
+/// PDG 2024 all-data electroweak fit for MS-bar `sin²θ_W(M_Z)`.
 ///
-/// The hull is `0.23122 ± 0.00001` written as rationals, and the
-/// likelihood is that same Gaussian (`μ = 23122/100000`, `σ = 1/100000`).
-/// This is the *low-energy* mixing angle, not the GUT-scale `3/8`.
+/// Table 10.8 (review p. 32) gives `0.23129(4)` in the all-data row.
+/// Table 10.2 (p. 7) identifies the scheme at the Z mass. The Gaussian
+/// models the quoted fit uncertainty in one dimension.
 pub fn pdg_2024_sin2theta() -> Dataset {
+    let mu = Ratio::new(23_129, 100_000);
+    let sigma = Ratio::new(4, 100_000);
     let source = SourceRecord::new(
         Citation {
-            work: "PDG Review of Particle Physics".into(),
+            work:
+                "PDG Review of Particle Physics, Electroweak Model and Constraints on New Physics"
+                    .into(),
             edition: "2024".into(),
         },
         "2024",
         SourceLocator {
-            page: None,
-            section: Some("Electroweak".into()),
+            page: Some(32),
+            section: Some("10. Electroweak Model and Constraints on New Physics".into()),
             equation: None,
             figure: None,
-            table: Some("sin2thetaW".into()),
-            dataset_range: None,
+            table: Some("10.8 (p. 32), 10.2 (scheme, p. 7)".into()),
+            dataset_range: Some("all data, MS-bar sin²θ_W(M_Z) = 0.23129(4)".into()),
             experiment: None,
         },
-        ArtifactId::of(b"pdg-2024-sin2"),
+        // SHA-256 of https://pdg.lbl.gov/2024/reviews/rpp2024-rev-standard-model.pdf
+        ArtifactId::from_hex("4689caae925ee279228684249333a8395a40dda74a94863549b48f758d3fdd3f")
+            .expect("valid PDG 2024 electroweak review SHA-256"),
         None,
     )
     .expect("PDG locator names a section and table");
@@ -174,11 +180,11 @@ pub fn pdg_2024_sin2theta() -> Dataset {
         "pdg-2024-sin2theta",
         "sin^2 theta_W(M_Z)",
         "1",
-        Interval::new(Ratio::new(23121, 100000), Ratio::new(23123, 100000)),
+        Interval::new(mu - sigma, mu + sigma),
         None,
         source,
     )
-    .with_gaussian(Ratio::new(23122, 100000), Ratio::new(1, 100000))
+    .with_gaussian(mu, sigma)
 }
 
 /// Dataset id for PDG 2022 `α_s(M_Z)`.
@@ -645,7 +651,7 @@ mod tests {
 
     #[test]
     fn a_prediction_on_the_measurement_is_compatible() {
-        let pred = Interval::point(Ratio::new(23122, 100000));
+        let pred = Interval::point(Ratio::new(23_129, 100_000));
         let rec = EmpiricalReceipt::compare(pred, &pdg_2024_sin2theta());
         assert!(!rec.excluded);
         assert!(rec.compatible);
@@ -655,7 +661,8 @@ mod tests {
 
     #[test]
     fn a_wide_envelope_that_overlaps_is_inconclusive_not_compatible() {
-        let pred = Interval::point(Ratio::new(23122, 100000)).relative_envelope(Ratio::new(3, 100));
+        let pred =
+            Interval::point(Ratio::new(23_129, 100_000)).relative_envelope(Ratio::new(3, 100));
         let rec = EmpiricalReceipt::compare(pred, &pdg_2024_sin2theta());
         assert!(!rec.excluded);
         assert!(!rec.compatible);
@@ -704,15 +711,28 @@ mod tests {
     }
 
     #[test]
-    fn pdg_mixing_angle_is_a_gaussian_measurement() {
+    fn pdg_mixing_angle_uses_the_all_data_msbar_fit_and_gaussian_approximation() {
         let d = pdg_2024_sin2theta();
+        let x = Ratio::new(23_129, 100_000);
+        let width = Ratio::new(4, 100_000);
         assert!(matches!(
             d.likelihood,
-            LikelihoodModel::Gaussian { mu, sigma }
-                if mu == Ratio::new(23122, 100000) && sigma == Ratio::new(1, 100000)
+            LikelihoodModel::Gaussian { mu, sigma } if mu == x && sigma == width
         ));
-        let x = Ratio::new(23122, 100000);
+        assert_eq!(
+            d.statistical,
+            Interval::new(Ratio::new(23_125, 100_000), Ratio::new(23_133, 100_000))
+        );
+        assert_eq!(d.source.locator.page, Some(32));
+        assert!(d
+            .source
+            .locator
+            .dataset_range
+            .as_deref()
+            .unwrap()
+            .contains("all data"));
         let rec = EmpiricalReceipt::compare_gaussian(Interval::point(x), &d, Some(x));
+        assert_eq!(rec.dataset_hash, d.artifact_hash);
         assert_eq!(rec.nll, Some(Ratio::int(0)));
         assert!(rec.compatible);
         let three_eighths = Ratio::new(3, 8);
@@ -722,10 +742,7 @@ mod tests {
             Some(three_eighths),
         );
         assert!(far.excluded);
-        assert_eq!(
-            far.nll,
-            Some(three_eighths.gaussian_nll(Ratio::new(23122, 100000), Ratio::new(1, 100000)))
-        );
+        assert_eq!(far.nll, Some(three_eighths.gaussian_nll(x, width)));
         assert!(far.nll.unwrap() > Ratio::int(0));
         let hull_only = EmpiricalReceipt::compare(Interval::point(x), &d);
         assert!(hull_only.nll.is_none());
