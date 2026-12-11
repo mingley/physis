@@ -41,7 +41,7 @@ precision. Changing the inputs can change the verdict.
 | `em.wave-speed-c` | EM waves travel at c | Checks the dimensionless residual in vacuum and isotropic media. The default glass-like medium fails. |
 | `em.gauss` | Gauss's law | model-internal on `maxwell-vacuum` (named domain: source-free massless Maxwell; verified numerically on a Coulomb field). `add-proca` appends `proca m2 A` and the Coulomb residual of `∇·E + m² φ` is the Proca mass term, so this cell fails. That is not a knob. Linear-medium Gauss stays a phenomenological macroscopic fact (encoding-wide). Ohm-circuit Gauss is lumped Q = CV (encoding-wide Holds) |
 | `em.faraday` | Faraday's law | model-internal on `maxwell-vacuum` (named domain: source-free homogeneous `dF=0`; verified numerically on a plane wave, and the closed magnetic flux of `B = dA` through the shared DEC 2-sphere vanishes). `add-monopole` appends `dF = *j_m` and both the plane-wave residual of `∇×E + ∂B/∂t + J_m` and the 2-complex flux (+1) are the magnetic current, so this cell fails. That is not a knob. `flip-orientation` appends `orientation flip` and the Stokes pairing breaks (flux −2), so this cell fails while `d² = 0` still holds: the flux check is not a relabeled simplex identity. `add-boundary` appends `boundary open` and no closed flux exists, so this cell is inapplicable with the quantified Stokes term (−1). Neither is a knob. Linear-medium Faraday stays a phenomenological macroscopic fact (encoding-wide). Ohm-circuit Faraday is lumped KVL (named domain: lumped Kirchhoff voltage). `add-flux` appends `loop dPhi/dt` and the mesh residual of `∮E·dl + dΦ/dt` is `dB/dt × L²`, so this cell fails. That is not a knob |
-| `em.ampere` | Ampère–Maxwell law | model-internal (vacuum: verified numerically on a plane wave); phenomenological in a medium |
+| `em.ampere` | Ampère–Maxwell law | The vacuum model tests a fixed transverse Maxwell wave. It satisfies the massless equation and fails on the `add-proca` fork. The macroscopic medium uses a phenomenological claim. |
 | `em.charge-conservation` | ∂ρ/∂t + ∇·J = 0 | model-internal in Maxwell (backed by a numerically-verified `∇·(∇×A) = 0`); on `ohm-circuit`, Kirchhoff current law of the lumped branch netlist. Domain: lumped Kirchhoff nodes. `add-tline` appends `tline 0 1` and this cell fails. That is not a knob. Maxwell's continuity copy stays encoding-wide |
 | `em.constitutive-linear` | isotropic linear D = εE, B = μH; unique n = √(ε_r μ_r) | model-internal on `linear-medium` (named domain). `add-tellegen` appends `constitutive tellegen` and n₊ ≠ n₋, so this cell fails. `add-chiral` appends `constitutive chiral` and n_L ≠ n_R, so this cell fails. That is not a knob. `epsilon_r` still flips `em.wave-speed-c`. Maxwell vacuum Holds encoding-wide (unit medium). Ohm-circuit inapplicable |
 | `em.lorentz-invariance` | boost invariance of the field equations | model-internal (vacuum, evaluated); fails in a medium or circuit |
@@ -68,9 +68,9 @@ encoding-wide and inapplicable.
 
 ## Homogeneous Maxwell equations, verified
 
-In vacuum, all three of `em.gauss`, `em.faraday`, and `em.ampère` are **computed
-theorems**. Gauss: a Coulomb field `E = r̂/r²` is checked to have `∇·E = 0` away
-from the source (residual ≲ 1e-4). Faraday/Ampère: a plane wave
+In vacuum, `em.gauss`, `em.faraday`, and `em.ampere` evaluate specific fields.
+Gauss's law checks that the Coulomb field `E = r̂/r²` has `∇·E = 0` away
+from the source (residual ≲ 1e-4). For Faraday and Ampère, a plane wave
 `E = ŷ cos(x−t)`, `B = ẑ cos(x−t)` (natural units) is checked by central finite
 differences to satisfy `∂B/∂t + ∇×E = 0` and `∂E/∂t − ∇×B = 0` to residual
 ≲ 1e-6. Homogeneous Faraday lives on the Maxwell vacuum IR package
@@ -87,6 +87,22 @@ the quantified Stokes term (−1). A Proca mass term is a second package
 mutation (`add-proca`): the Coulomb residual of `∇·E + m² φ` is the mass
 term and Gauss fails. In a medium Faraday/Ampère/Gauss revert to
 phenomenological cells (macroscopic form).
+
+### Transverse plane wave
+
+`physis why em.ampere` reports the sampled vacuum residual and its
+`1e-6` tolerance. Run `physis hypothesize maxwell-vacuum` to compare the
+same field on the `add-proca` fork. Adding `m² A` changes both Gauss's law
+and Ampère's law. The source-free spatial equation in natural units is
+`∇×B − ∂t E + m² A = 0`. [Retinò, Spallicci and Vaivads, Eq. 4](https://doi.org/10.1016/j.astropartphys.2016.05.006)
+
+For `φ = 0` and `A_y = sin(x − ωt)`, the signed y residual is
+`(1 + m² − ω²) sin(x − ωt)`. The CLI holds `k = ω = 1` fixed. Across
+the same eight samples the maximum absolute residual goes from about
+`2.2e-12` in Maxwell vacuum to `0.9001` at the fork's `m² = 1`. As a
+control, the test evaluates a transverse Proca solution at `ω = √2` and
+obtains a maximum of about `3.4e-9`. The failing verdict applies to the
+fixed Maxwell wave in the massive equation.
 
 ## Proof obligations (C2.2: documented skip)
 

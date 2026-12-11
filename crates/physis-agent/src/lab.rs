@@ -10347,10 +10347,14 @@ mod tests {
             .map(|i| marker.len() + i)
             .unwrap_or(rest.len());
         let proca_block = &rest[..end];
-        assert!(
-            proca_block.contains("em.gauss") && proca_block.contains("holds → fails"),
-            "add-proca must flip em.gauss holds to fails: {proca_block}"
-        );
+        for claim in ["em.gauss", "em.ampere"] {
+            assert!(
+                proca_block
+                    .lines()
+                    .any(|line| line.split_whitespace().eq([claim, "holds", "→", "fails"])),
+                "{proca_block}"
+            );
+        }
         assert!(
             !proca_block.contains("em.faraday"),
             "add-proca is not the magnetic-current fork: {proca_block}"

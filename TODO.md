@@ -69,10 +69,11 @@ an explicit contract and tests.
 the typed vacuum permittivity. Run `physis why em.wave-speed-c` to see
 the signed residual. [Wave-speed comparison and control](specs/008-electromagnetism.md#vacuum-wave-speed-consistency)
 
-**Open check for `em.ampere`.** The vacuum branch computes a plane-wave
-residual and then constructs `holds` unconditionally. Feed it a field
-with a known nonzero Ampère residual and verify that the verdict changes
-while the source-free plane wave still passes.
+**Ampère check completed.** `physis hypothesize maxwell-vacuum` now
+shows the reference wave failing `em.ampere` on `add-proca`. The
+sampled residual rises from `2.2e-12` to `0.9001`. A transverse wave at
+the massive frequency passes the same stencil.
+[Equation and controls](specs/008-electromagnetism.md#transverse-plane-wave)
 
 **GUT weak-angle source check.** The PDG 2024 all-data row now fixes the
 fit centre and uncertainty. The one-loop MSSM strong-coupling enclosure

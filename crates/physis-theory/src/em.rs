@@ -20,8 +20,9 @@
 //! A magnetic current is a package mutation (`add-monopole`), not a
 //! constitutive knob: the plane-wave residual of `∇×E + ∂B/∂t + J_m`
 //! is no longer source-free and `em.faraday` fails. A Proca mass term is a
-//! second package mutation (`add-proca`): the Coulomb residual of
-//! `∇·E + m² φ` is no longer zero and `em.gauss` fails.
+//! second package mutation (`add-proca`). The Coulomb field and the
+//! reference Maxwell plane wave then fail Gauss's law and Ampère's law,
+//! respectively, through the scalar and vector parts of the mass term.
 //! Faraday also runs on a live 2-complex: the closed magnetic flux of
 //! `B = dA` through the shared DEC 2-sphere must vanish. Corrupt
 //! orientation data (`flip-orientation`) breaks the Stokes pairing and
@@ -99,15 +100,13 @@ fn isotropic_wave_speed(claim: &Claim, product: Qty<Dimensionless>) -> Verdict {
     )])
 }
 
-// A vacuum plane wave travelling along +x in natural units (c = k = ω = 1):
-// E = ŷ cos(x − t), B = ẑ cos(x − t). We verify numerically that it solves
-// the source-free Maxwell equations, promoting Faraday/Ampère from encoded
-// facts to computed theorems for the vacuum.
-fn wave_ey(t: f64, x: f64) -> f64 {
-    (x - t).cos()
+// Transverse trial field with φ = 0 and A_y = sin(x − ωt), in units c = k = 1.
+// E_y = −∂t A_y and B_z = ∂x A_y. The Maxwell reference wave has ω = 1.
+fn wave_ey(t: f64, x: f64, omega: f64) -> f64 {
+    omega * (x - omega * t).cos()
 }
-fn wave_bz(t: f64, x: f64) -> f64 {
-    (x - t).cos()
+fn wave_bz(t: f64, x: f64, omega: f64) -> f64 {
+    (x - omega * t).cos()
 }
 
 /// Max residual of Faraday's law `∂B/∂t + (∇×E) + J_m = 0` over sample
@@ -119,8 +118,8 @@ fn plane_wave_faraday_residual(j_m: f64) -> f64 {
     for i in 0..8 {
         let t = 0.13 * i as f64;
         let x = 0.29 * i as f64;
-        let dbz_dt = (wave_bz(t + h, x) - wave_bz(t - h, x)) / (2.0 * h);
-        let dey_dx = (wave_ey(t, x + h) - wave_ey(t, x - h)) / (2.0 * h);
+        let dbz_dt = (wave_bz(t + h, x, 1.0) - wave_bz(t - h, x, 1.0)) / (2.0 * h);
+        let dey_dx = (wave_ey(t, x + h, 1.0) - wave_ey(t, x - h, 1.0)) / (2.0 * h);
         // (∇×E)_z = ∂E_y/∂x (E_x = 0); Faraday: ∂B_z/∂t + (∇×E)_z + J_m = 0.
         max = max.max((dbz_dt + dey_dx + j_m).abs());
     }
@@ -194,18 +193,17 @@ fn coulomb_gauss_residual() -> f64 {
     coulomb_gauss_law_residual(0.0)
 }
 
-/// Max residual of Ampère's law `∂E/∂t − (∇×B) = 0` (sourceless vacuum) over
-/// sample points, by central finite differences on the plane-wave fields.
-fn plane_wave_ampere_residual() -> f64 {
+/// Maximum sampled |(∇×B)_y − ∂t E_y + m² A_y| for the source-free field.
+fn plane_wave_ampere_residual(m2: f64, omega: f64) -> f64 {
     let h = 1e-4;
     let mut max = 0.0_f64;
     for i in 0..8 {
         let t = 0.13 * i as f64;
         let x = 0.29 * i as f64;
-        let dey_dt = (wave_ey(t + h, x) - wave_ey(t - h, x)) / (2.0 * h);
-        let dbz_dx = (wave_bz(t, x + h) - wave_bz(t, x - h)) / (2.0 * h);
-        // (∇×B)_y = −∂B_z/∂x; Ampère: ∂E_y/∂t − (∇×B)_y = ∂E_y/∂t + ∂B_z/∂x = 0.
-        max = max.max((dey_dt + dbz_dx).abs());
+        let dey_dt = (wave_ey(t + h, x, omega) - wave_ey(t - h, x, omega)) / (2.0 * h);
+        let dbz_dx = (wave_bz(t, x + h, omega) - wave_bz(t, x - h, omega)) / (2.0 * h);
+        let ay = (x - omega * t).sin();
+        max = max.max((-dbz_dx - dey_dt + m2 * ay).abs());
     }
     max
 }
@@ -574,12 +572,22 @@ fn eval_em(
         }
         AMPERE => {
             if vacuum {
-                let r = plane_wave_ampere_residual();
-                Verdict::holds(claim, "∇×B = ∂E/∂t (sourceless)")
-                    .with_class(ClaimClass::ModelInternal)
-                    .with_evidence([format!(
-                        "verified numerically on a vacuum plane wave: max residual {r:.1e}"
-                    )])
+                let m2 = if forks.proca { PROCA_M2 } else { 0.0 };
+                let r = plane_wave_ampere_residual(m2, 1.0);
+                let verdict = if r < 1e-6 {
+                    Verdict::holds(
+                        claim,
+                        "the reference plane wave satisfies the source-free Ampère equation",
+                    )
+                } else {
+                    Verdict::fails(
+                        claim,
+                        "the reference plane wave misses the source-free Ampère equation",
+                    )
+                };
+                verdict.with_class(ClaimClass::ModelInternal).with_evidence([format!(
+                    "k = ω = 1, m² = {m2}, max |(∇×B)_y − ∂t E_y + m² A_y| = {r:.3e} (tolerance 1e-6)"
+                )])
             } else {
                 Verdict::holds(
                     claim,
@@ -667,9 +675,9 @@ fn em_world(epsilon_r: f64, mu_r: f64, note: String) -> World {
 /// Homogeneous Faraday lives on the IR package. A magnetic current is a
 /// package mutation (`add-monopole`), not a knob: the plane-wave residual
 /// of `∇×E + ∂B/∂t + J_m` is no longer source-free and `em.faraday` fails.
-/// A Proca mass term is a second mutation (`add-proca`): the Coulomb residual
-/// of `∇·E + m² φ` is no longer zero and `em.gauss` fails. Those forks are
-/// still this object, not a silent linear-medium install.
+/// A Proca mass term (`add-proca`) changes both source equations. The
+/// reference Coulomb field fails `em.gauss` and the reference transverse
+/// wave fails `em.ampere`.
 /// Faraday also checks the closed magnetic flux through the shared DEC
 /// 2-sphere. Corrupt orientation data (`flip-orientation`) is a third
 /// mutation: the Stokes pairing breaks and `em.faraday` fails while
@@ -783,7 +791,7 @@ impl Theory for MaxwellVacuum {
         "Classical electromagnetism in vacuum: a U(1) gauge field whose waves \
          travel at 1/√(ε₀μ₀) = c. Homogeneous Faraday is an IR encoding. A \
          magnetic current is an IR mutation, not a constitutive knob. A Proca \
-         mass term is a second IR mutation: Gauss fails on the massive vector. \
+         mass term makes the reference fields fail the Gauss and Ampère checks. \
          Neither fork is a silent linear-medium install."
     }
     fn world(&self) -> Option<World> {
@@ -809,6 +817,11 @@ impl Theory for MaxwellVacuum {
             .map(|c| match c.id_str() {
                 FARADAY => c.with_domain(faraday_domain()),
                 GAUSS => c.with_domain(gauss_domain()),
+                AMPERE => c.with_domain(DomainOfValidity::new(
+                    vec!["source-free transverse plane wave".into()],
+                    vec!["φ = 0, A_y = sin(x − t), k = ω = 1 in natural units".into()],
+                    "The verdict tests this fixed field against the vacuum package's Ampère equation.",
+                )),
                 _ => c,
             })
             .collect()
@@ -1602,11 +1615,8 @@ mod tests {
             "faraday residual {}",
             plane_wave_faraday_residual(0.0)
         );
-        assert!(
-            plane_wave_ampere_residual() < 1e-6,
-            "ampere residual {}",
-            plane_wave_ampere_residual()
-        );
+        let ampere_residual = plane_wave_ampere_residual(0.0, 1.0);
+        assert!(ampere_residual < 1e-6, "ampere residual {ampere_residual}");
         let v = MaxwellVacuum::default();
         let faraday = v
             .claims()
@@ -2613,7 +2623,14 @@ mod tests {
         assert_eq!(verdict(&fork, GAUSS), VerdictKind::Fails);
         assert_eq!(verdict(&v, GAUSS), VerdictKind::Holds);
         assert_eq!(verdict(&fork, FARADAY), VerdictKind::Holds);
-        assert_eq!(verdict(&fork, AMPERE), VerdictKind::Holds);
+        assert_eq!(verdict(&v, AMPERE), VerdictKind::Holds);
+        assert_eq!(verdict(&fork, AMPERE), VerdictKind::Fails);
+        // The largest sampled phase is x − t = 1.12. Only m² A_y survives.
+        let ampere_residual = plane_wave_ampere_residual(PROCA_M2, 1.0);
+        assert!((ampere_residual - PROCA_M2 * 1.12_f64.sin()).abs() < 1e-8);
+        // A transverse Proca wave at the same k = 1 satisfies ω² = 1 + m².
+        let omega = (1.0 + PROCA_M2).sqrt();
+        assert!(plane_wave_ampere_residual(PROCA_M2, omega) < 1e-6);
         assert_eq!(verdict(&fork, WAVE_SPEED_C), VerdictKind::Holds);
         assert_eq!(verdict(&fork, LORENTZ_INVARIANCE), VerdictKind::Holds);
         assert_eq!(verdict(&fork, CHARGE_CONSERVATION), VerdictKind::Holds);

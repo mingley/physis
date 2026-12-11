@@ -36,6 +36,10 @@ The project keeps `unsafe`-free pure Rust and honest epistemic tags.
   The comparison checks consistency of the printed CODATA 2018 inputs.
   [Precision and replay](specs/008-electromagnetism.md#vacuum-wave-speed-consistency)
 
+- `em.ampere` now checks its plane-wave residual against the active
+  vacuum equation. The existing `add-proca` fork exposes a mismatch
+  that previously returned `holds`. [Equation and controls](specs/008-electromagnetism.md#transverse-plane-wave)
+
 - **C4.3: named GR geometry computation.** New
   `gr.schwarzschild-reciprocal` claim on `general-relativity`:
   `g_tt·g_rr = −1` sampled at 8 points over `[r_min, 10M]`
