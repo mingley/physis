@@ -95,6 +95,7 @@ typed matrices, verdict diffs and complete condition grids directly.
 
 - `boot` — theory ids at lab creation
 - `set-knob` — from, to, diffs (kind plus optional scientific axes)
+  Replay applies the recorded destination to the live knob and compares the resulting verdict diffs. A faithful replay does not verify the recorded starting value.
 - `run` — holds/fails/other counts
 - `experiment` — experiment id
 - `prove` — claim id, challenge hash, statement hash; restore remints
