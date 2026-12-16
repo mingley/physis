@@ -153,7 +153,7 @@ fn max_chsh_local_hidden_variable() -> f64 {
 const SPECS: &[KnobSpec] = &[KnobSpec {
     name: "visibility",
     layer: LayerId::Quantum,
-    doc: "Werner-state visibility V in [0,1]. The CHSH correlator scales as V·2√2; below 1/√2 a local model suffices.",
+    doc: "Werner-state visibility V in [0,1]. The CHSH correlator scales as V·2√2; below 1/√2 this CHSH test shows no violation.",
     origin: ParameterOrigin::Chosen,
     domain: KnobDomain::Float { min: 0.0, max: 1.0 },
 }];
@@ -594,7 +594,7 @@ pub fn bell() -> ExperimentReport {
         vec![
             "`holds` / `fails` are internal to the encoding.".into(),
             "S is computed at the optimal CHSH angles; the classical bound is 2, the quantum (Tsirelson) bound is 2√2.".into(),
-            "`set bell-test visibility 0.5` drops S below 2 — a local model then suffices.".into(),
+            "`set bell-test visibility 0.5` drops S below 2, within the local bound for this CHSH test.".into(),
             "`hypothesize bell-test`: add-product and add-pr-box are IR, not set.".into(),
         ],
         &quantum_rows(),
