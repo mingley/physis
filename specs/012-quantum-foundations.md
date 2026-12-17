@@ -58,7 +58,7 @@ signature of quantum nonlocality.
 
 ```
 physis experiment bell
-physis set bell-test visibility 0.5   # S = √2 < 2: a local model now suffices
+physis set bell-test visibility 0.5   # S = √2 < 2, within the local bound for this CHSH test
 physis hypothesize bell-test          # add-product and add-pr-box are IR, not set
 ```
 
