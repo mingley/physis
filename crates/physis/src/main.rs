@@ -366,8 +366,7 @@ EXAMPLES:
     physis --journal session.jsonl set type-iib total_dim 9
     physis replay session.jsonl
 
-Theories: standard-model, general-relativity, type-iib,
-          heterotic-e8e8, bosonic, observer-geometry
+List available theory IDs with `physis theories`.
 
 Docs: specs/  plans/  docs/  AGENTS.md
 "#
