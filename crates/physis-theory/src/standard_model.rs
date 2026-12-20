@@ -765,7 +765,7 @@ impl Theory for StandardModel {
                     )
                 } else {
                     Verdict::fails(claim,
-                        "minimal SM stores neutrino masses as 0, but oscillations prove they are nonzero",
+                        "the minimal Standard Model assigns zero mass to all neutrinos",
                     )
                 }
             }
