@@ -1,16 +1,20 @@
 //! One module per group of papers. Add a [`Check`](crate::Check) to a
 //! module's `CHECKS` and list the module in [`all`].
 
+pub mod factorised;
 pub mod gup;
+pub mod horizons;
+pub mod momentum;
 pub mod oscillator;
 pub mod regular;
 pub mod spectrum;
+pub mod tables;
 pub mod thermo;
 
 use crate::Check;
 
-/// Every encoded check.
-pub fn all() -> Vec<Check> {
+/// The first batch.
+pub fn batch_1() -> Vec<Check> {
     [
         gup::CHECKS,
         oscillator::CHECKS,
@@ -19,6 +23,23 @@ pub fn all() -> Vec<Check> {
         spectrum::CHECKS,
     ]
     .concat()
+}
+
+/// The second batch: papers that build on, or sit next to, the refuted
+/// oscillator bound of the first.
+pub fn batch_2() -> Vec<Check> {
+    [
+        momentum::CHECKS,
+        horizons::CHECKS,
+        factorised::CHECKS,
+        tables::CHECKS,
+    ]
+    .concat()
+}
+
+/// Every encoded check.
+pub fn all() -> Vec<Check> {
+    [batch_1(), batch_2()].concat()
 }
 
 #[cfg(test)]
@@ -50,6 +71,39 @@ mod tests {
             ("quasi-topological.disk-tables", Survived),
             ("recognition.alpha-and-muon", Survived),
             ("recognition.tau-row", Undecided),
+            ("deformed.power-law-energy-bounded", Refuted),
+            ("deformed.square-root-energy-bounded", Refuted),
+            ("deformed.linear-algebra-terminates", Survived),
+            ("maxmom.oscillator-spectrum-finite", Refuted),
+            ("maxmom.heat-capacity-peak", Refuted),
+            ("maxmom.evaporation-never-ends", Survived),
+            ("maxmom.entropy", Survived),
+            ("curved.momentum-bounded", Refuted),
+            ("curved.position-states-finite-energy", Refuted),
+            ("dsr.minimal-length", Refuted),
+            ("dsr.oscillator-levels", Refuted),
+            ("hydrogen.table-1", Survived),
+            ("ideal-gas.entropy-correction", Refuted),
+            ("ideal-gas.hydrogen-bound", Refuted),
+            ("rn-quantum.stress-tensor", Survived),
+            ("rn-quantum.photon-sphere-shift", Refuted),
+            ("rn-quantum.heat-capacity-finite", Refuted),
+            ("sds-quantum.log-coefficient", Refuted),
+            ("higher-order.heat-capacity", Refuted),
+            ("higher-order.entropy", Survived),
+            ("egup.critical-radius", Refuted),
+            ("remnant.radius-allowed", Refuted),
+            ("extended-momentum.linear-spectrum", Refuted),
+            ("extended-momentum.quadratic-spectrum", Refuted),
+            ("dunkl.square-hermitian", Survived),
+            ("dunkl.oscillator-spectrum", Survived),
+            ("loop.orbit-tables", Survived),
+            ("loop.critical-curves", Survived),
+            ("loop.weakest-bound", Refuted),
+            ("loop.correction-grows-with-s", Refuted),
+            ("dyonic.orbit-tables", Survived),
+            ("dyonic.nled-shrinks-isco", Refuted),
+            ("king.horizon-and-photon-sphere", Survived),
         ];
         let checks = all();
         assert_eq!(checks.len(), expected.len());

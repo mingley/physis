@@ -43,6 +43,48 @@ same bound.
 **Survived.** Central results of arXiv:2604.01286, 2609.17588, 2606.31710 and
 2603.24212, and parts of 2605.04923, 2606.06548, 2505.15981 and 2506.12859.
 
+## Batch 2
+
+Sixteen papers, 33 claims: 21 refuted, 12 survived. Full results are in
+[batch-2.md](batch-2.md). Nine of the papers were found by following
+citations of the oscillator bound; the rest are recent papers with explicit
+tables or spectra. Which later results rest on a refuted claim is in
+[dependents.md](dependents.md).
+
+**One test decides the whole family.** For `[X,P] = iħf(P)` compute
+`∫dP/f(P)` over the allowed momenta. If it is finite, the oscillator is a
+particle in a box: infinitely many levels, no upper bound, and a smallest
+`ΔX`. If it is infinite, there is no smallest `ΔX` and a bound spectrum may
+end. Four papers assert a combination this rules out: arXiv:1204.1642 and
+arXiv:2010.05896 (a finite integral with a bounded spectrum), arXiv:1807.11552
+(an infinite integral with a minimal length), and arXiv:1110.2999 from
+batch 1. The minimal-length half is a published theorem, arXiv:2302.04564.
+
+**Other refuted claims that carry weight in their papers.**
+
+- arXiv:2008.01909: the "maximum momentum" applies to a label, not to the
+  momentum operator, which is unbounded. The algebra is the standard 1995 one
+  in another variable.
+- arXiv:1807.11552: the "exact" oscillator levels do not solve the paper's
+  own equation; the ground level is 11 percent high at `κ = 10`.
+- arXiv:2606.22107: both spectra come from a mismatched factorisation and are
+  shifted at second order in `α` (first case) or first order (second case).
+- arXiv:2110.01363: the Schwarzschild heat capacity treats the surface
+  gravity as independent of mass and diverges in the uncorrected limit.
+- arXiv:2511.20777: the "critical radius" is not a temperature maximum.
+- arXiv:2602.22559: the photon sphere and shadow move outward, not inward,
+  and the heat capacity still diverges.
+- arXiv:2508.15467: some tabulated remnants lie at an inner horizon with
+  negative temperature.
+- arXiv:2610.10866: the smaller innermost orbit comes from a larger charge,
+  not from nonlinear electrodynamics.
+
+**Minor.** Wrong captions or sentences beside correct formulas
+(arXiv:2608.28186, two), a dropped factor 3 and an electron mass used for
+hydrogen (arXiv:2009.13838), two masses said to coincide that differ by `√2`
+(arXiv:2010.05896), and a logarithm whose sign depends on where a difference
+is expanded (arXiv:2602.01767).
+
 ## Limits
 
 - Papers were chosen because their claims are computable, so the refuted
@@ -51,7 +93,10 @@ same bound.
   tolerance, not a certified enclosure. No check mints a receipt.
 - Quotes come from the arXiv PDFs at the versions named. On 2026-12-31 the
   public arXiv mirror held no later version. Journal versions were not
-  compared. A web search found no erratum for the two Phys. Lett. B papers
+  compared, in either batch. INSPIRE listed no erratum for the six batch 2
+  papers looked up there (2010.05896, 1204.1642, 1807.11552, 2008.01909,
+  2110.01363, 2508.15467); errata for the others were not searched. A web
+  search found no erratum for the two Phys. Lett. B papers
   and no earlier statement that the oscillator spectrum is unbounded; that
   search was short.
 - Nobody outside this repository has reviewed the findings.
@@ -61,6 +106,7 @@ same bound.
 ```sh
 cargo test -p physis-papers
 cargo run -p physis-papers --example report > docs/research/papers/batch-1.md
+cargo run -p physis-papers --example report -- 2 > docs/research/papers/batch-2.md
 ```
 
 ## Adding a claim

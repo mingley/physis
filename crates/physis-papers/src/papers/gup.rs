@@ -73,7 +73,7 @@ fn first_level_above(limit: Ratio, beta: Ratio, position: i128) -> Option<i128> 
 }
 
 /// Level `n` of the oscillator in units where μ = 2E/ħω and β is mħωβ.
-fn level(n: u32, beta: f64) -> f64 {
+pub(super) fn level(n: u32, beta: f64) -> f64 {
     let eta = 1.0 / beta;
     let upper = (0.75 * PI * f64::from(n + 1)).powi(2) + eta * eta;
     let scaled = dirichlet_eigenvalue(
@@ -87,7 +87,7 @@ fn level(n: u32, beta: f64) -> f64 {
     scaled * beta
 }
 
-fn semiclassical(n: u32, beta: f64) -> f64 {
+pub(super) fn semiclassical(n: u32, beta: f64) -> f64 {
     2.0 / beta * (1.0 - (1.0 - 2.0 * beta * (f64::from(n) + 0.5)).sqrt())
 }
 

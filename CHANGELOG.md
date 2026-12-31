@@ -10,6 +10,14 @@ The project keeps `unsafe`-free pure Rust and honest epistemic tags.
 
 ## [Unreleased]
 
+### Papers
+
+- **Second batch of paper checks: 16 papers, 33 claims, 21 refuted, 12
+  survived.** Includes a trace of which later papers rest on the oscillator
+  bound refuted in batch 1. Each check has a control that must give the
+  opposite answer. Verified by `cargo test -p physis-papers`.
+  [Results](docs/research/papers/README.md)
+
 ### Lab
 
 - **`bulk`: large knob grids in one process.** Streams up to 10⁸ points
