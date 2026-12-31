@@ -437,6 +437,9 @@ impl Theory for KleinGordonField {
             ),
         })
     }
+    fn statement_knobs(&self) -> Option<&'static [&'static str]> {
+        Some(&[])
+    }
     fn claims(&self) -> Vec<Claim> {
         vec![
             Claim::new(
@@ -973,6 +976,9 @@ impl Theory for DiracFermion {
                 self.light_copies()
             ),
         })
+    }
+    fn statement_knobs(&self) -> Option<&'static [&'static str]> {
+        Some(&[])
     }
     fn claims(&self) -> Vec<Claim> {
         vec![

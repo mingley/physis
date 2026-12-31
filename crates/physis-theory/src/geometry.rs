@@ -266,6 +266,9 @@ impl Theory for ObserverGeometry {
         Some(self.build_world())
     }
 
+    fn statement_knobs(&self) -> Option<&'static [&'static str]> {
+        Some(&[])
+    }
     fn claims(&self) -> Vec<Claim> {
         vec![
             claims::c(

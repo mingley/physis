@@ -1050,6 +1050,9 @@ impl Theory for MaxwellVacuum {
         }
         Some(em_world(1.0, 1.0, note))
     }
+    fn statement_knobs(&self) -> Option<&'static [&'static str]> {
+        Some(&[])
+    }
     fn claims(&self) -> Vec<Claim> {
         em_claims()
             .into_iter()
@@ -1328,6 +1331,9 @@ impl Theory for LinearMedium {
             self.mu_r,
             format!("linear medium ε_r={} μ_r={}", self.epsilon_r, self.mu_r),
         ))
+    }
+    fn statement_knobs(&self) -> Option<&'static [&'static str]> {
+        Some(&[])
     }
     fn claims(&self) -> Vec<Claim> {
         em_claims()
@@ -1627,6 +1633,9 @@ impl Theory for OhmCircuit {
                 self.wavelength()
             ),
         })
+    }
+    fn statement_knobs(&self) -> Option<&'static [&'static str]> {
+        Some(&[])
     }
     fn claims(&self) -> Vec<Claim> {
         em_claims()

@@ -344,6 +344,9 @@ impl Theory for IdealGas {
             self.temperature_k, self.particles, self.volume_ratio
         )
     }
+    fn statement_knobs(&self) -> Option<&'static [&'static str]> {
+        Some(&[])
+    }
     fn claims(&self) -> Vec<Claim> {
         vec![
             Claim::new(

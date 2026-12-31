@@ -428,6 +428,9 @@ impl Theory for GeneralRelativity {
         Some(self.build_world())
     }
 
+    fn statement_knobs(&self) -> Option<&'static [&'static str]> {
+        Some(&[])
+    }
     fn claims(&self) -> Vec<Claim> {
         let mut c = vec![
             claims::c(

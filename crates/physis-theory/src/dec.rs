@@ -781,6 +781,9 @@ impl Theory for DeRham {
             c.euler_from_cells()
         )
     }
+    fn statement_knobs(&self) -> Option<&'static [&'static str]> {
+        Some(&[])
+    }
     fn claims(&self) -> Vec<Claim> {
         vec![
             lookup(D_SQUARED_ZERO)

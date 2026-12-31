@@ -352,21 +352,33 @@ impl BellTest {
         if self.product {
             return self.chsh_s();
         }
-        let v = self.visibility;
-        let step = PI / ANGLE_STEPS as f64;
-        let mut best = 0.0_f64;
-        for i in 0..ANGLE_STEPS {
-            let a2 = i as f64 * step;
-            for j in 0..ANGLE_STEPS {
-                let b = j as f64 * step;
-                for k in 0..ANGLE_STEPS {
-                    let b2 = k as f64 * step;
-                    best = best.max(chsh_value(v, 0.0, a2, b, b2).abs());
-                }
+        max_chsh_on_grid(self.visibility)
+    }
+}
+
+/// Maximum `|S|` over the `ANGLE_STEPS³` grid with the first angle at 0.
+///
+/// Each correlator depends on one angle pair, so it is computed once per
+/// pair instead of once per triple. The sum keeps the operation order of
+/// [`chsh_value`], so every grid point has the same bits.
+fn max_chsh_on_grid(v: f64) -> f64 {
+    let step = PI / ANGLE_STEPS as f64;
+    let row = |x: f64| -> [f64; ANGLE_STEPS] {
+        std::array::from_fn(|j| -v * (x - j as f64 * step).cos())
+    };
+    let first = row(0.0);
+    // One running maximum per `b2` lets the compiler use vector maxima.
+    let mut best = [0.0_f64; ANGLE_STEPS];
+    for i in 0..ANGLE_STEPS {
+        let second = row(i as f64 * step);
+        for (e_ab, e_a2b) in first.iter().zip(&second) {
+            for ((best, e_ab2), e_a2b2) in best.iter_mut().zip(&first).zip(&second) {
+                let s = (e_ab - e_ab2 + e_a2b + e_a2b2).abs();
+                *best = if s > *best { s } else { *best };
             }
         }
-        best
     }
+    best.into_iter().fold(0.0, f64::max)
 }
 
 fn product_correlator(a: f64, b: f64) -> f64 {
@@ -441,6 +453,9 @@ impl Theory for BellTest {
             self.visibility,
             self.chsh_s()
         )
+    }
+    fn statement_knobs(&self) -> Option<&'static [&'static str]> {
+        Some(&[])
     }
     fn claims(&self) -> Vec<Claim> {
         vec![
@@ -698,6 +713,23 @@ mod tests {
         assert_eq!(verdict(&t, BELL_VIOLATION), VerdictKind::Holds);
         assert_eq!(verdict(&t, TSIRELSON_BOUND), VerdictKind::Holds);
         assert_eq!(verdict(&t, BORN_NORMALIZATION), VerdictKind::Holds);
+    }
+
+    #[test]
+    fn grid_maximum_has_the_bits_of_the_direct_triple_loop() {
+        for v in [0.0, 0.3, 1.0 / 2.0_f64.sqrt(), 1.0] {
+            let step = PI / ANGLE_STEPS as f64;
+            let mut direct = 0.0_f64;
+            for i in 0..ANGLE_STEPS {
+                for j in 0..ANGLE_STEPS {
+                    for k in 0..ANGLE_STEPS {
+                        let (a2, b, b2) = (i as f64 * step, j as f64 * step, k as f64 * step);
+                        direct = direct.max(chsh_value(v, 0.0, a2, b, b2).abs());
+                    }
+                }
+            }
+            assert_eq!(max_chsh_on_grid(v).to_bits(), direct.to_bits(), "V = {v}");
+        }
     }
 
     #[test]

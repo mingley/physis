@@ -119,6 +119,9 @@ impl Theory for ExcursionRing {
         Box::new(self.clone())
     }
 
+    fn statement_knobs(&self) -> Option<&'static [&'static str]> {
+        Some(&[])
+    }
     fn claims(&self) -> Vec<Claim> {
         let domain = DomainOfValidity::new(
             vec!["stationary reciprocal CTMC, one visible state, every physical jump counted".into()],

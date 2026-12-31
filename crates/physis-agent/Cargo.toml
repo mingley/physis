@@ -24,3 +24,7 @@ physis-constants.workspace = true
 physis-ir.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+
+[[bench]]
+name = "bulk_sweep"
+harness = false

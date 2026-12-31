@@ -10,6 +10,20 @@ The project keeps `unsafe`-free pure Rust and honest epistemic tags.
 
 ## [Unreleased]
 
+### Lab
+
+- **`bulk`: large knob grids in one process.** Streams up to 10⁸ points
+  across cores and keeps verdict counts plus one re-evaluated
+  counterexample per state. Tests compare every built-in theory and
+  structural mutant with the one-point-at-a-time evaluator. `Theory` gains
+  `statement_knobs`, because the string `kind` knob changes the domain of
+  `consistency.anomaly-cancellation`.
+  [Contract](specs/006-agent-protocol.md)
+- Three repeated computations now run once, with bit-identical results:
+  hashing the default assumption set and domain for every claim, the solar
+  deflection and perihelion integrals (fixed inputs), and the angle-pair
+  cosines inside the CHSH grid maximum.
+
 ### Theory
 
 - **Claims must notice broken physics.** A mutation sweep over the

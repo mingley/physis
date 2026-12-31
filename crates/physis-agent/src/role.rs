@@ -132,6 +132,7 @@ impl Role {
                 | Command::Design { .. }
                 | Command::Hypothesize { .. }
                 | Command::Conditions { .. }
+                | Command::Bulk { .. }
                 | Command::ResearchPlan { .. }
                 | Command::ResearchStatus { .. }
                 | Command::ResearchExport { .. }

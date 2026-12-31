@@ -548,6 +548,7 @@ impl Lab {
                         report: None,
                         diffs: Some(diffs),
                         conditions: None,
+                        bulk: None,
                     }
                 }
                 Err(e) => Response::err(e.to_string()),
@@ -829,6 +830,7 @@ impl Lab {
                     report: Some(Box::new(report)),
                     diffs: None,
                     conditions: None,
+                    bulk: None,
                 },
                 Err(e) => Response::err(e.to_string()),
             },
@@ -855,6 +857,28 @@ impl Lab {
                     Ok(grid) => Response::Ok {
                         text: grid.render(),
                         conditions: Some(Box::new(grid)),
+                        bulk: None,
+                        report: None,
+                        diffs: None,
+                    },
+                    Err(e) => Response::err(e),
+                }
+            }
+            Command::Bulk {
+                theory,
+                claims,
+                axes,
+                variants,
+            } => {
+                let t = match self.theory(&theory) {
+                    Ok(t) => t,
+                    Err(e) => return Response::err(e.to_string()),
+                };
+                match crate::bulk::bulk_sweep(t, &claims, &axes, variants) {
+                    Ok(report) => Response::Ok {
+                        text: report.render(),
+                        bulk: Some(Box::new(report)),
+                        conditions: None,
                         report: None,
                         diffs: None,
                     },

@@ -20,6 +20,7 @@ Layer: agent
 | `hypothesize [theory]` | constrained structural mutation: chosen/fitted knob probes **and** IR package forks (`Theory::structural_mutations`); measured/derived knobs stay frozen; package mutants are not installed; does not persist or mint. `add-feedback` (NAND cycle), `add-contention` (NAND multi-driven net), `add-next-nearest` (Klein–Gordon locality and Dirac hopping), `add-quartic` (Klein–Gordon minus-φ⁴), `add-rectangle` (Wilson U(1)/SU(2)/SU(3) 2×1 loops), `add-higgs` (Wilson fundamental Higgs screening), `add-tline` (ohm-circuit transmission-line delay), `add-flux` (ohm-circuit unlumped mesh flux), `add-product` (bell-test product ket), `add-pr-box` (bell-test PR-box correlator), `add-schwarzschild` (newtonian-gravity 3GM u² Binet term), `add-yukawa` (newtonian-gravity Yukawa Soldner suppression), `add-tellegen` (linear-medium magnetoelectric mixing), `add-chiral` (linear-medium Pasteur chirality), `add-monopole` (maxwell-vacuum magnetic current), `add-proca` (maxwell-vacuum Proca mass), `add-bose` (ideal-gas Bose statistics), `add-fermi` (ideal-gas degenerate Fermi), `add-kt` (landauer-engine dropped ln2), `add-demon` (landauer-engine Maxwell demon), and `add-wilson` (dirac-fermion Wilson r term), and `add-r-squared` (general-relativity Starobinsky R²), and `add-brans-dicke` (general-relativity Brans-Dicke PPN), and `add-binomial-gamma` (special-relativity truncated γ), and `add-minus-uv` (special-relativity minus-uv composition), and `add-wien` (planck Wien occupation), and `add-zero-point` (planck zero-point vacuum), and `add-sign-flip` (de-rham coboundary first minus), and `add-down-laplacian` (de-rham down Laplacian), and `add-oracle` (turing-machine halt oracle), and `add-tired-light` (olbers-static exponential energy loss), and `add-missing-10` (su5-gut incomplete generation), and `add-2d` (debye-solid 2D phonon continuum), and `add-missing-eR` (standard-model incomplete generation), and `add-missing-spin10` (observer-geometry missing Spin(10)), and `add-quartic` (dulong-petit quartic virial), and `add-missing-e8` (heterotic-e8e8 missing E8), and `add-so16` (heterotic-so32 SO(16)), and `add-chan-paton-16` (type-i Chan-Paton SO(16)) are not knobs |
 | `sweep <theory> <knob> <v,v,…>` | evaluate many values; report changed claims |
 | `conditions <theory> <claim> <knob=v1,v2,…> […]` | evaluate a Cartesian grid of joint changes to chosen or fitted knobs and identify minimal repairs of the same statement |
+| `bulk <theory> [claim-id …] <knob=values> […] [--variants]` | stream a grid of up to 10⁸ points across cores; keep a count per verdict state and the first re-evaluated counterexample in each |
 | `branch` / `checkout` | snapshot / restore knob state |
 | `compare` / `design` | discriminating claims; rank theory pairs; `design` also ranks discriminating observables with units, domains, frozen comparison rules and disclosures (R5, spec 022) and journals the frozen design id |
 | `sensitivity` | perturb one knob, count flips |
@@ -57,6 +58,30 @@ was evaluated and failed. An inconclusive or rejected subset cannot establish
 minimality. Named roles can observe the grid. To persist a selected path use
 `set` with `--journal` and replay it. [Excursion campaign](../docs/research/excursion-activity/CAMPAIGN.md)
 
+`bulk` is for grids too large to keep. Values are `v1,v2,…`, `lo..hi` for
+integers, `lo..hi/n` for `n` evenly spaced floats including both ends,
+`log:lo..hi/n` for even spacing in the logarithm, or `all` for a discrete knob. `--variants` repeats the grid on each structural
+mutation. Any knob may be swept and the report names its origin: moving a
+measured input is a counterfactual, not a fit.
+
+- Changes are measured against the live encoding at its live knobs, on the
+  same axes that `set` diffs.
+- A verdict counts only for the baseline's exact statement. The `kind` knob
+  of the string theories changes the domain of
+  `consistency.anomaly-cancellation`; those points are reported as a
+  different statement, not as a change.
+- The counterexample is the changed point with the lowest grid index. It is
+  evaluated again with `evaluate_all`; if it does not reproduce, the sweep
+  fails. An evaluator panic also fails the sweep and names the grid range.
+- Refused settings are counted, with the first reason.
+- The report does not depend on the number of cores. Nothing is journaled
+  and no trust tier moves. A grid with no change is a finite set of
+  evaluator runs, not a proof over the domain.
+
+Measure throughput with `cargo bench -p physis-agent --bench bulk_sweep`.
+This is parallel evaluation inside one read-only command. It adds no
+campaign workers, so the [R8 gate](../docs/campaigns/r8-gate.md) is unchanged.
+
 `--role explorer|formalizer|proof-searcher|falsifier|reviewer|auditor|replication-agent|empirical-analyst|numerical-verifier|provenance-auditor|encoding-auditor|judge`
 gates which ops `exec` will dispatch. Named roles may observe (including `hypothesize`); each may
 run one kind of untrusted work. A proof-searcher cannot remint a receipt
@@ -83,12 +108,12 @@ does not. Observation is free. A trust refusal does not spend budget.
 
 ## Responses
 
-`Response::Ok { text, report, diffs, conditions }` or `Response::Err { message }`.
+`Response::Ok { text, report, diffs, conditions, bulk }` or `Response::Err { message }`.
 
 Text is for humans and for agents that just want a buffer. `report` / `diffs` are structured.
 
 The CLI `--json` flag emits the status, text and any structured `report`,
-`diffs` or `conditions` fields present for that command. An agent can read
+`diffs`, `conditions` or `bulk` fields present for that command. An agent can read
 typed matrices, verdict diffs and complete condition grids directly.
 
 ## Journal events

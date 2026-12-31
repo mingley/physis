@@ -93,6 +93,9 @@ impl Theory for ExcursionSquare {
         let floor = one_jump_absent_minimum(m, Ratio::int(2)).expect("square counts are physical");
         format!("P(N>=1)=P(N>=2)={m} E[N]=2 paired_tail_ratio={} winding={current} entropy/excursion~{entropy:.8} minimum/excursion~{floor:.8}", ONE - m)
     }
+    fn statement_knobs(&self) -> Option<&'static [&'static str]> {
+        Some(&[])
+    }
     fn claims(&self) -> Vec<Claim> {
         let domain = DomainOfValidity::new(
             vec!["finite stationary irreducible CTMC, reciprocal edges, one effective channel per ordered pair".into()],
