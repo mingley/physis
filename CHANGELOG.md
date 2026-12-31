@@ -12,6 +12,15 @@ The project keeps `unsafe`-free pure Rust and honest epistemic tags.
 
 ### Theory
 
+- **Paper checks, batch 1.** New crate `physis-papers` encodes 19 located
+  claims from 11 papers. Each check must first reproduce something the
+  paper prints, where it prints anything independent of the claim, and each
+  runs a control whose answer must flip. Outcomes: 10 refuted, 8 survived,
+  1 undecided. The main finding is that the oscillator spectrum of
+  `[X,P] = iħ/(1-βP²)` has no upper bound, contrary to arXiv:1110.2999 and
+  to the maximum black-hole mass of arXiv:2604.08953.
+  [Findings and replay](docs/research/papers/README.md)
+
 - **C2.4: substantive GR formalization (first Bianchi).** The live
   tensor expression comes first: a Schwarzschild Γ/Riemann engine
   (numeric derivatives, generic 4×4 inverse) contracts the

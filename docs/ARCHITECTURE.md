@@ -46,6 +46,7 @@ physis-agent: Lab, Command/Response, roles, budgets, journal, replay
 | `physis-store` | In-memory content-addressed nodes, dependency edges and descendant invalidation |
 | `physis-semantic` | Evidence-backed review of an encoding bound to its statement identity |
 | `physis-audit` | Adversarial examples which must not gain authority |
+| `physis-papers` | Falsification checks on located claims in physics papers; no authority over claims or receipts |
 | `physis-agent` | Lab composition, protocol dispatch, role/trust/budget gates, journal and restoration |
 | `physis` | Library facade and CLI; no theory-specific authority shortcuts |
 

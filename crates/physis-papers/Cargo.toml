@@ -1,0 +1,12 @@
+[package]
+name = "physis-papers"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+rust-version.workspace = true
+description = "Falsification checks on located claims in published and preprint physics papers."
+
+[dependencies]
+physis-numeric.workspace = true
