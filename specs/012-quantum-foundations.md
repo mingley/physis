@@ -29,7 +29,7 @@ Born rule) its first `Theory`, where earlier milestones only used it internally.
 | `quantum.born-normalization` | the ket is normalized | computed from the live ket: `⟨ψ|ψ⟩ = 1`, `Σ pᵢ = 1` |
 | `quantum.correlator-from-operators` | `E(a,b) = ⟨ψ⁻|σ(a)⊗σ(b)|ψ⁻⟩ = −cos(a−b)` | **derived from the operators** on the singlet. Domain: two-qubit singlet. `add-product` appends `state product` and this cell fails. That is not a knob |
 | `quantum.bell-violation` | `|S| > 2` (local realism refuted) | computed CHSH `S` at the optimal angles; holds iff `S > 2`. Domain: two-qubit singlet. A product ket fails. `visibility` still scales the singlet independently |
-| `quantum.tsirelson-bound` | `|S| ≤ 2√2` | theorem on `bell-test` (named domain: Hilbert-space CHSH (Tsirelson 2√2)). Live: brute-force over a 90³ angle grid finds `|S|max ≈ 2.827`, never exceeding `2√2`. `add-pr-box` appends `correlator pr-box` and the CHSH combination of `E = (−1)^{xy}` is 4, so this cell fails. That is not a knob |
+| `quantum.tsirelson-bound` | `|S| ≤ 2√2` | theorem on `bell-test` (named domain: Hilbert-space CHSH (Tsirelson 2√2)). Live: the largest eigenvalue of the CHSH operator, so every two-qubit state is covered, over a 24² grid of settings is `2√2`. The reduction from any dimension to qubits (Jordan's lemma) is cited, not computed. `add-pr-box` appends `correlator pr-box` and the CHSH combination of `E = (−1)^{xy}` is 4, so this cell fails. That is not a knob |
 | `quantum.local-realism-bound` | the LHV maximum of `|S|` is exactly 2 | **derived by enumeration** of all `2⁴` deterministic ±1 strategies; the max is 2 |
 
 ## The refutation
@@ -49,9 +49,9 @@ Both bounds are **derived, not asserted**. `quantum.local-realism-bound`
 enumerates every one of the `2⁴` deterministic outcome assignments a local
 hidden-variable model could use and finds the maximum `|S|` is exactly 2 — so
 the CHSH threshold falls out of the model, it is not put in by hand.
-`quantum.tsirelson-bound` brute-force maximizes `|S|` over a fine grid of
-measurement angles and confirms no quantum strategy exceeds `2√2` (the grid
-maximum saturates it). Together they mechanize *why* `2 < S ≤ 2√2` is the
+`quantum.tsirelson-bound` bounds the spectrum of the CHSH operator over a grid
+of measurement angles, so no two-qubit state exceeds `2√2` there (the right-angle
+setting saturates it). Together they mechanize *why* `2 < S ≤ 2√2` is the
 signature of quantum nonlocality.
 
 ## Knob → verdict

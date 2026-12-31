@@ -116,9 +116,10 @@ away from the horizon (`|r − 2M| > 0.1M`); disagreement is
 `r_min ≤ 2M` is refused (the coordinate singularity is an input,
 not a silent extrapolation); EF coordinates are regular at the
 horizon and compute. The `r = 0` curvature singularity is never
-sampled. The identity holds for any static spherical `f(r)`, so it
-is chart geometry — a checked encoding, never an Einstein-equation
-proof.
+sampled. The identity holds for any static spherical `f(r)`, so on
+its own it cannot tell Schwarzschild from another metric. The verdict
+therefore also requires the enclosed mass `r(1−f)/2` to equal `M` at
+every sample; a metric that satisfies only the identity **fails**.
 
 The live tensor engine derives Γ from numeric metric derivatives and
 Riemann from numeric connection derivatives (central differences,
@@ -129,7 +130,9 @@ the first-Bianchi cyclic sum, and anchors against Kretschmann
 shared with the reciprocal check, torsion-free Levi-Civita by
 construction, fixed probe angles (poles excluded). The residual
 bound is finite-difference truncation, not a certificate; a ΓΓ
-sign mutation breaks it. Unlike the reciprocal identity, Bianchi is
+sign mutation breaks it. Every torsion-free metric obeys the identity,
+so the verdict also requires a vanishing Ricci tensor and the
+Kretschmann value (both to 1e-3); otherwise it is `undecidable`. Unlike the reciprocal identity, Bianchi is
 tensorial: it holds in both charts, including through the EF
 horizon.
 

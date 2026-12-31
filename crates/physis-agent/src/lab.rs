@@ -870,9 +870,17 @@ impl Lab {
             Command::Checkout { name } => self.checkout(&name),
             Command::Compare { a, b } => self.compare_theories(&a, &b),
             Command::Audit => {
-                match physis_audit::attack().and_then(|_| physis_audit::attack_campaign()) {
+                // Fresh theories: the physics corpus is stated at default knobs.
+                let fresh = Lab::standard();
+                match physis_audit::attack()
+                    .and_then(|_| physis_audit::attack_campaign())
+                    .and_then(|_| {
+                        physis_audit::physics::attack_physics(
+                            fresh.theories.values().map(|t| t.as_ref()),
+                        )
+                    }) {
                     Ok(()) => Response::ok(
-                        "audit: red-team + campaign corpora caught (no mutation promoted)\n",
+                        "audit: red-team + campaign + physics corpora caught (no mutation promoted)\n",
                     ),
                     Err(e) => Response::err(e),
                 }
@@ -6409,8 +6417,8 @@ mod tests {
             "bounded family must reach depth-2 combinations: {text}"
         );
         assert!(
-            text.contains("explored=10"),
-            "maxwell-vacuum family is 4 singles + 6 pairs, no knobs: {text}"
+            text.contains("explored=15"),
+            "maxwell-vacuum family is 5 singles + 10 pairs, no knobs: {text}"
         );
         assert!(text.contains("depth=2"), "{text}");
     }
@@ -9283,13 +9291,12 @@ mod tests {
             "add-missing-eR must flip anomaly holds to fails: {missing_block}"
         );
         assert!(
-            !missing_block.contains("sm.hypercharge-derivation"),
-            "missing e_R is not the hypercharge quadratic: {missing_block}"
+            missing_block.contains("sm.hypercharge-derivation"),
+            "without e_R the anomaly conditions have no measured solution: {missing_block}"
         );
         assert!(
-            !missing_block.contains("empirical.charge-quantization")
-                && !missing_block.contains("consistency.charge-quantization"),
-            "hydrogen Q=T3+Y must still hold: {missing_block}"
+            missing_block.contains("empirical.charge-quantization"),
+            "hydrogen neutrality is not derived without e_R: {missing_block}"
         );
         assert!(
             text.contains("include_higgs") || text.contains("neutrino_masses"),
@@ -11282,7 +11289,8 @@ mod tests {
         );
         assert!(sweep.contains("changed_claims"), "{sweep}");
         assert!(
-            sweep.contains("9        changed_claims=2") || sweep.contains("changed_claims=2"),
+            sweep.contains("9        changed_claims=3")
+                && sweep.contains("consistency.anomaly-cancellation"),
             "{sweep}"
         );
         let cmp = lab

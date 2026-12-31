@@ -340,7 +340,7 @@ impl Theory for ObserverGeometry {
         match claim.id_str() {
             claims::SPACETIME_STRUCTURE => {
                 if self.build_world().spacetime.structurally_ok() {
-                    Verdict::holds(claim, "dimension numbers fit")
+                    Verdict::holds(claim, "dimension numbers fit").asserted()
                 } else {
                     Verdict::fails(claim,
                         "spacetime numbers are not internally consistent",

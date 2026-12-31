@@ -92,12 +92,12 @@ knob. Knobs: `dimension` (2–4), `beta` (β = 1/g²), `sites_per_side`.
 
 | claim | meaning | how it is decided |
 |---|---|---|
-| `gauge.invariant` | invariance under `U_μ(x) → g(x) U_μ(x) g(x+μ̂)†` | structural theorem of any Wilson loop |
+| `gauge.invariant` | invariance under `U_μ(x) → g(x) U_μ(x) g(x+μ̂)†` | **computed**: the action of a random link field is compared before and after a random gauge transformation (which must actually move the links). `add-link-mass` appends `link-mass re-tr-u` and this cell fails. That is not a knob |
 | `gauge.local` | only neighbouring links couple (1×1 plaquettes) | structural of the unimproved stencil. Domain: nearest-neighbour Wilson plaquettes. `add-rectangle` appends `wilson-rectangle 2x1` and this cell fails. That is not a knob. U(1) and SU(N) share the stencil dialect and each has a live package |
 | `gauge.confining` | static charges are confined | U(1): encoded in 2D/3D, heuristic across the 4D transition near β ≈ 1.01. SU(N): encoded in 2D/3D, **conjecture** in 4D (mass gap). Domain: pure Wilson gauge field. `add-higgs` appends `higgs fundamental` and this cell fails (perimeter-law screening). That is not a knob |
-| `gauge.asymptotic-freedom` | the coupling runs to zero at high energy | U(1) `fails` (Landau pole); SU(N) `holds` (Gross–Wilczek–Politzer) |
-| `gauge.strong-coupling-area-law` | leading strong-coupling expansion gives an area law | **computed**: `σ = −ln(β/2N²) > 0` (theorem of the convergent expansion); fails at weak coupling |
-| `gauge.exact-area-law-2d` | 2D gauge theory confines at all couplings | **computed benchmark**: U(1) via the single-cell transfer-matrix ratio `c₁/c₀` (grid quadrature; single-plaquette volume, periodic-θ boundary, open-boundary 2D factorization) cross-checked against the independent Bessel reference `I₁(β)/I₀(β)` to `1e-9`; SU(N) via `σ = (N²−1)/(2β)` (quadratic Casimir); `> 0` for every β (theorem); `inapplicable` in D > 2; numerical disagreement is `undecidable`, not a verdict on the theorem. Domain: 2D Wilson lattice / exact plaquette factorization |
+| `gauge.asymptotic-freedom` | the coupling runs to zero at high energy | **computed** one-loop `b₀ = 11N/3 − 2n_f/3 − n_s/6`: SU(N) `holds`; pure U(1) has `b₀ = 0` and `fails` (it is free, not Landau-poled). `add-17-flavours` appends `quarks fundamental 17` and SU(2)/SU(3) fail. `inapplicable` outside D = 4 |
+| `gauge.strong-coupling-area-law` | leading strong-coupling expansion gives an area law | **computed**: `σ = −ln u + O(u⁴)`, with `u` the one-plaquette Weyl integral. Holds only while the first omitted term `2(D−2)u⁴` is below 0.1; beyond that it is `undecidable`, except 4D U(1) past its transition, which `fails`. All three default couplings are outside the range |
+| `gauge.exact-area-law-2d` | 2D gauge theory confines at all couplings | **computed benchmark**: U(1) via the single-cell transfer-matrix ratio `c₁/c₀` (grid quadrature; single-plaquette volume, periodic-θ boundary, open-boundary 2D factorization) cross-checked against the independent Bessel reference `I₁(β)/I₀(β)` to `1e-9`; SU(N) via `σ = −ln u` from the Weyl integral of the Wilson weight (the Casimir formula `(N²−1)/(2β)` is only its continuum limit); `> 0` for every β (theorem); `inapplicable` in D > 2; numerical disagreement is `undecidable`, not a verdict on the theorem. Domain: 2D Wilson lattice / exact plaquette factorization |
 
 ### Abelian vs non-abelian
 
@@ -126,8 +126,10 @@ Grid non-convergence or reference disagreement is `undecidable` numerics, never
 evidence against the theorem.
 
 The non-abelian case is equally exact (2D Yang–Mills is solvable, Migdal/Witten):
-the fundamental Wilson loop has string tension `σ = (g²/2)·C₂(fund) = (N²−1)/(2β)`
-from the quadratic Casimir, positive for every finite `β`, so 2D SU(N) confines
+the fundamental Wilson loop has string tension `σ = −ln u(β)`, where
+`u = ⟨Re Tr U⟩/N` on one plaquette is a Weyl integral over the group. The Casimir
+formula `(g²/2)·C₂(fund) = (N²−1)/(2β)` is its `β → ∞` limit, not the lattice
+value. Since `0 < u < 1`, `σ` is positive for every finite `β`, so 2D SU(N) confines
 at all couplings too — a **theorem**, in pointed contrast to the 4D mass gap,
 which stays a `conjecture`. Both are `inapplicable` in `D > 2`, where the
 factorization fails. `set wilson-u1 dimension 2` (or `set wilson-su3 dimension 2`)
@@ -135,15 +137,17 @@ turns this claim from `inapplicable` to `holds`.
 
 The `gauge.confining` verdict is the *physical* claim (heuristic/conjecture);
 `gauge.strong-coupling-area-law` is the **computed** companion — the first term
-of the convergent strong-coupling expansion, `σ = −ln(β/2N²)`, which is a
-genuine area-law theorem where `σ > 0` and fails once the coupling is too weak
-for the expansion.
+of the convergent strong-coupling expansion. At small `β` it is `−ln(β/2)` for
+U(1), `−ln(β/4)` for SU(2) and `−ln(β/2N²)` for `N ≥ 3`; SU(2) differs because
+its doublet is pseudoreal. Outside the range where the next term is small the
+claim is `undecidable`: a leading term that is still positive proves nothing
+there.
 
 ```
 physis experiment gauge-lattice
 physis set wilson-u1 beta 2         # 4D U(1): confining → Coulomb (deconfined)
 physis set wilson-u1 dimension 3    # U(1) confines at any β
-physis set wilson-su3 beta 100      # weak coupling: strong-coupling area law fails
+physis set wilson-su3 beta 100      # weak coupling: strong-coupling area law is undecidable
 ```
 
 ## Non-goals (this milestone seed)

@@ -868,10 +868,17 @@ impl Theory for Blackbody {
                         ),
                         Some(lambda) => {
                             let product = lambda * self.temperature_k;
-                            Verdict::holds(claim, "Wien occupation still has a spectral peak")
-                                .with_evidence([format!(
-                                    "λ_max T = {product:.6e} m·K (not the Planck Wien constant)"
-                                )])
+                            // u(λ) ∝ λ⁻⁵ e^{−x} peaks at x = 5 exactly.
+                            let expected = wien_constant().value() * wien_x_wavelength() / 5.0;
+                            let evidence = format!(
+                                "λ_max T = {product:.6e} m·K (not the Planck Wien constant; Wien occupation requires hc/(5k) = {expected:.6e})"
+                            );
+                            if (product / expected - 1.0).abs() < 0.02 {
+                                Verdict::holds(claim, "Wien occupation still has a spectral peak")
+                            } else {
+                                Verdict::fails(claim, "the peak is not at hc/(5kT)")
+                            }
+                            .with_evidence([evidence])
                         }
                     }
                 } else {

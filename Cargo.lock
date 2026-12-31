@@ -194,7 +194,9 @@ name = "physis-audit"
 version = "0.1.0"
 dependencies = [
  "physis-core",
+ "physis-model",
  "physis-proof",
+ "physis-theory",
  "physis-verifier",
 ]
 

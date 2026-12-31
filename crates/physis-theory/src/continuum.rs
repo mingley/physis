@@ -247,8 +247,8 @@ impl KleinGordonField {
         let e1 = self.dispersion_abs_error(CONVERGENCE_PROBE_K, a);
         let e2 = self.dispersion_abs_error(CONVERGENCE_PROBE_K, a / 2.0);
         if e2 <= 0.0 || e1 <= 0.0 {
-            // Exact at this probe: treat as (at least) second order.
-            return 2.0;
+            // No error to compare: the order is not measured.
+            return f64::NAN;
         }
         (e1 / e2).log2()
     }

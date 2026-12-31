@@ -287,6 +287,16 @@ impl EinsteinSolid {
         !self.quantum && self.anharmonic
     }
 
+    /// `|C_V/(dU/dT) − 1|` at `T = Θ/2`. The two are coded separately, so this
+    /// catches a wrong formula in either.
+    fn energy_derivative_gap(&self) -> f64 {
+        let t = self.einstein_temp_k / 2.0;
+        let h = t * 1e-4;
+        let du = (self.internal_energy_at(t + h).value() - self.internal_energy_at(t - h).value())
+            / (2.0 * h);
+        (self.heat_capacity_at(t).value() / du - 1.0).abs()
+    }
+
     /// Internal energy of 3N oscillators, typed.
     fn internal_energy_at(&self, t_k: f64) -> Qty<Energy> {
         let n3 = 3.0 * self.oscillators;
@@ -698,6 +708,14 @@ impl Theory for EinsteinSolid {
         ]
     }
     fn evaluate(&self, claim: &Claim) -> Verdict {
+        let gap = self.energy_derivative_gap();
+        if gap.is_nan() || gap > ENERGY_DERIVATIVE_TOL {
+            return Verdict::undecidable(
+                claim,
+                "the encoded C_V is not dU/dT of the encoded internal energy",
+            )
+            .with_evidence([format!("|C_V/(dU/dT) − 1| = {gap:.2e} at T = Θ/2")]);
+        }
         match claim.id_str() {
             DULONG_PETIT => {
                 let ratio = self.cv_over_3nk_at(self.temperature_k);
@@ -840,6 +858,9 @@ impl Theory for EinsteinSolid {
         Vec::new()
     }
 }
+
+/// Largest accepted mismatch between `C_V` and `dU/dT`.
+const ENERGY_DERIVATIVE_TOL: f64 = 1e-3;
 
 fn eval_debye_t3(solid: &EinsteinSolid, claim: &Claim) -> Verdict {
     let t1 = solid.einstein_temp_k * T3_T_OVER_THETA;

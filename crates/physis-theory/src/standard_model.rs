@@ -135,7 +135,11 @@ fn stored_y(name: &str) -> Ratio {
 ///
 /// The output reproduces the measured assignments — the hypercharges are not an
 /// input to the Standard Model here, they are *forced* by consistency.
-fn derive_hypercharges() -> Option<DerivedHypercharges> {
+///
+/// Without `eᶜ` the gravitational condition reads `6·Y_Q + 3·s + 2·Y_L = 0`,
+/// i.e. `Y_L = 0`, which with `Y_L = −3·Y_Q` leaves only `Y_Q = 0`. No
+/// normalization is then possible and the result is `None`.
+fn derive_hypercharges(has_e_r: bool) -> Option<DerivedHypercharges> {
     let y_q = Ratio::new(1, 6); // normalization: fixes the overall U(1) scale
     let y_l = -Ratio::int(3) * y_q; // [SU(2)]²U(1)
     let s = -Ratio::int(2) * y_q; // [SU(3)]²U(1): Y_u + Y_d
@@ -143,6 +147,9 @@ fn derive_hypercharges() -> Option<DerivedHypercharges> {
         return None;
     }
     let y_e = -(Ratio::int(6) * y_q + Ratio::int(3) * s + Ratio::int(2) * y_l);
+    if !has_e_r && !y_e.is_zero() {
+        return None; // nothing carries the hypercharge the anomaly needs
+    }
     // [U(1)]³: 6Y_Q³ + 3(Y_u³+Y_d³) + 2Y_L³ + Y_e³ = 0.
     let a = Ratio::int(6) * y_q.pow(3) + Ratio::int(2) * y_l.pow(3) + y_e.pow(3);
     // Y_u³ + Y_d³ = s³ − 3·s·p = −a/3  ⇒  p = (s³ + a/3)/(3s).
@@ -186,8 +193,8 @@ fn charges_from_hypercharges(d: DerivedHypercharges) -> Option<DerivedCharges> {
     })
 }
 
-fn derived_charges() -> Option<DerivedCharges> {
-    charges_from_hypercharges(derive_hypercharges()?)
+fn derived_charges(has_e_r: bool) -> Option<DerivedCharges> {
+    charges_from_hypercharges(derive_hypercharges(has_e_r)?)
 }
 
 fn hydrogen_charge_exact(q: DerivedCharges) -> Ratio {
@@ -668,10 +675,10 @@ impl Theory for StandardModel {
     fn evaluate(&self, claim: &Claim) -> Verdict {
         match claim.id_str() {
             claims::SPACETIME_STRUCTURE | claims::OBSERVED_4D | claims::HIDDEN_EXTRA_DIMS => {
-                Verdict::holds(claim, "SM is formulated in 3+1 Minkowski")
+                Verdict::holds(claim, "SM is formulated in 3+1 Minkowski").asserted()
             }
-            claims::FERMIONS => Verdict::holds(claim, "quarks and leptons"),
-            claims::SM_GAUGE => Verdict::holds(claim, "SU(3)×SU(2)×U(1)"),
+            claims::FERMIONS => Verdict::holds(claim, "quarks and leptons").asserted(),
+            claims::SM_GAUGE => Verdict::holds(claim, "SU(3)×SU(2)×U(1)").asserted(),
             claims::ANOMALY_CANCELLATION => {
                 let fields = self.weyl_fields();
                 let a3 = anomaly_su3_u1_over(&fields);
@@ -712,7 +719,11 @@ impl Theory for StandardModel {
                 }
             }
             id if id == SM_HYPERCHARGE_DERIVED => {
-                match derive_hypercharges() {
+                match derive_hypercharges(!self.missing_e_r) {
+                    None if self.missing_e_r => Verdict::fails(
+                        claim,
+                        "without e_R the anomaly conditions force Y_Q = Y_L = 0; the measured hypercharges are not a solution",
+                    ),
                     None => Verdict::fails(
                         claim,
                         "the [U(1)]³ discriminant is not a square in Q; hypercharges are not exact rationals",
@@ -769,7 +780,7 @@ impl Theory for StandardModel {
                     )
                 }
             }
-            claims::CHARGE_QUANTIZATION => match derived_charges() {
+            claims::CHARGE_QUANTIZATION => match derived_charges(!self.missing_e_r) {
                 Some(q) => {
                     let h = hydrogen_charge_exact(q);
                     if h.is_zero() {
@@ -800,6 +811,10 @@ impl Theory for StandardModel {
                         )
                     }
                 }
+                None if self.missing_e_r => Verdict::fails(
+                    claim,
+                    "without e_R anomaly cancellation does not fix Q = T₃ + Y, so hydrogen neutrality is not derived",
+                ),
                 None => Verdict::fails(
                     claim,
                     "could not derive consistent electric charges from T₃ + Y",
@@ -810,10 +825,12 @@ impl Theory for StandardModel {
                     Verdict::holds(claim,
                         "graviton added by hand; not a UV completion of gravity",
                     )
+                    .asserted()
                 } else {
                     Verdict::fails(claim,
                         "the Standard Model does not contain gravity",
                     )
+                    .asserted()
                 }
             }
             claims::UNIQUE_VACUUM => Verdict::holds(claim,
@@ -824,7 +841,8 @@ impl Theory for StandardModel {
             ),
             claims::UV_COMPLETION => Verdict::fails(claim,
                 "SM is an effective theory: Landau poles, triviality, no gravity, no dark matter, no neutrino masses in the minimal form",
-            ),
+            )
+            .asserted(),
             claims::CRITICAL_DIMENSION | claims::SUSY_CONSTRUCTION | claims::NO_TACHYON => {
                 Verdict::inapplicable(claim, "not a worldsheet theory")
             }
@@ -936,7 +954,7 @@ mod tests {
     #[test]
     fn hydrogen_is_neutral_by_computation() {
         assert_eq!(hydrogen_charge_thirds(), 0);
-        let q = derived_charges().expect("SM hypercharges determine Q");
+        let q = derived_charges(true).expect("SM hypercharges determine Q");
         assert_eq!(q.q_u, Ratio::new(2, 3));
         assert_eq!(q.q_d, Ratio::new(-1, 3));
         assert_eq!(q.q_e, Ratio::int(-1));
@@ -958,7 +976,7 @@ mod tests {
 
     #[test]
     fn left_right_charge_mismatch_is_not_a_certificate() {
-        let mut d = derive_hypercharges().expect("SM discriminant is a square");
+        let mut d = derive_hypercharges(true).expect("SM discriminant is a square");
         d.y_e = Ratio::int(0);
         assert!(charges_from_hypercharges(d).is_none());
     }
@@ -1019,7 +1037,7 @@ mod tests {
     fn hypercharges_are_derived_from_anomaly_cancellation() {
         // The headline: the hypercharges are *not* an input — anomaly freedom
         // plus the normalization Y_Q = 1/6 forces every one of them.
-        let d = derive_hypercharges().expect("SM discriminant is 1, a square in Q");
+        let d = derive_hypercharges(true).expect("SM discriminant is 1, a square in Q");
         assert_eq!(d.y_q, Ratio::new(1, 6));
         assert_eq!(d.y_l, Ratio::new(-1, 2), "Y_L");
         assert_eq!(d.y_e, Ratio::int(1), "Y_e");
@@ -1174,11 +1192,11 @@ mod tests {
         assert_ne!(anom.derivation(), DerivationAssurance::CertifiedNumeric);
         assert_eq!(
             verdict(&fork, SM_HYPERCHARGE_DERIVED).kind,
-            VerdictKind::Holds
+            VerdictKind::Fails
         );
         assert_eq!(
             verdict(&fork, claims::CHARGE_QUANTIZATION).kind,
-            VerdictKind::Holds
+            VerdictKind::Fails
         );
         assert_eq!(
             verdict(&fork, claims::THREE_GENERATIONS).kind,
@@ -1217,7 +1235,7 @@ mod tests {
         );
         assert_eq!(
             verdict(probe.1.as_ref(), SM_HYPERCHARGE_DERIVED).kind,
-            VerdictKind::Holds
+            VerdictKind::Fails
         );
         let fork_probes = fork.structural_mutations();
         assert!(

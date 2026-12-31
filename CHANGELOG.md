@@ -12,6 +12,32 @@ The project keeps `unsafe`-free pure Rust and honest epistemic tags.
 
 ### Theory
 
+- **Claims must notice broken physics.** A mutation sweep over the
+  theory sources found verdicts that never changed. Corrected physics:
+  the SU(2) strong-coupling tension used `β/8` instead of `β/4`;
+  `gauge.strong-coupling-area-law` held for 4D U(1) in its Coulomb
+  phase; the 2D SU(N) "exact" lattice tension was the continuum limit;
+  pure U(1) was said to have a Landau pole; and
+  `gr.cosmological-constant-small` accepted Λ up to 0.01 Planck units,
+  about 105 orders of magnitude too large for the solar system.
+  Verdicts that ignored their physics are now computed:
+  `gauge.invariant`, `gauge.asymptotic-freedom`,
+  `gr.schwarzschild-reciprocal`, `gr.first-bianchi`,
+  `em.charge-conservation`, `em.lorentz-invariance`, the medium's
+  Faraday and Ampère cells, `quantum.tsirelson-bound`, and the Type II
+  and 496-dimension anomaly cells. `sm.hypercharge-derivation` and
+  `empirical.charge-quantization` now fail without `e_R`. New forks:
+  `add-link-mass`, `add-17-flavours`, `drop-displacement-current`.
+  Verdicts that restate a textbook fact are tagged `asserted`
+  (`Verdict::asserted`, downgrade only).
+
+- **Physics corpus in `physis audit`.** Named broken forks must take
+  their claim out of `holds`, and a verdict tagged as computed must
+  change somewhere across knobs and forks, or be `asserted`, or be on a
+  short list of parameter-free identities with a reason. The test is
+  necessary, not sufficient: moving evidence does not prove that an
+  outcome can move.
+
 - **C2.4: substantive GR formalization (first Bianchi).** The live
   tensor expression comes first: a Schwarzschild Γ/Riemann engine
   (numeric derivatives, generic 4×4 inverse) contracts the

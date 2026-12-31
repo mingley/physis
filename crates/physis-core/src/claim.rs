@@ -292,6 +292,14 @@ impl Verdict {
         self
     }
 
+    /// Lower the derivation tag to [`DerivationAssurance::Asserted`]: this
+    /// verdict is a stored textbook fact, and no computation could have made
+    /// it come out differently. The only direction this can move is down.
+    pub fn asserted(mut self) -> Self {
+        self.derivation = DerivationAssurance::Asserted;
+        self
+    }
+
     /// Overlay an exact Gaussian NLL. Does not mint a kernel proof, is not
     /// P3N, and is not P4. Only [`crate::judgment::Judgment::from_lab`]
     /// projects `statistical computed`, and only for empirical/measurement
