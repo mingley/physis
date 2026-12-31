@@ -17,6 +17,7 @@ members = [
     "crates/physis-constants",
     "crates/physis",
     "crates/physis-repro-check",
+    "crates/physis-papers",
 ]
 
 [workspace.package]

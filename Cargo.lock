@@ -258,6 +258,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "physis-papers"
+version = "0.1.0"
+dependencies = [
+ "physis-numeric",
+]
+
+[[package]]
 name = "physis-proof"
 version = "0.1.0"
 dependencies = [
