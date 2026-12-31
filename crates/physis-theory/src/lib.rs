@@ -14,6 +14,7 @@
 #![warn(missing_docs)]
 
 mod anomaly12;
+pub mod anomaly_atlas;
 pub mod blackbody;
 pub mod claims;
 pub mod computation;
