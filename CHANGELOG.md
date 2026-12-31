@@ -12,6 +12,15 @@ The project keeps `unsafe`-free pure Rust and honest epistemic tags.
 
 ### Theory
 
+- `anomaly_atlas` counts anomaly-free flavour-dependent `U(1)_F` charge
+  assignments in exact integers. It reproduces all 40 counts in tables 2
+  and 3 of arXiv:1812.04602, extends them to a charge bound of 16, and
+  classifies how many integer-charged sterile neutrinos each assignment
+  needs. It also exhibits four nonzero integer neutrino charges that
+  cancel the `B-L` anomalies, which arXiv:0706.0473 says do not exist.
+  No lab claim or verdict changes.
+  [Result, proofs and limits](docs/research/sterile-neutrino-count/RESULT.md)
+
 - **C2.4: substantive GR formalization (first Bianchi).** The live
   tensor expression comes first: a Schwarzschild Γ/Riemann engine
   (numeric derivatives, generic 4×4 inverse) contracts the

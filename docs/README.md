@@ -14,6 +14,7 @@
 | [Excursion counts and hidden entropy](research/excursion-counts/RESULT.md) | Sharp three-state dissipation bounds, recovery from timing, and a test for unknown hidden state count |
 | [Hidden entropy from immediate returns and mean jump activity](research/excursion-activity/RESULT.md) | Sharp minimum across all finite state counts, the smallest compatible hidden state count, and a replayable joint knob search |
 | [Exact equilibrium feasibility from three jump statistics](research/excursion-equilibrium/RESULT.md) | The sharp minimum mean, a five-state realization and a boundary with arbitrarily small positive dissipation |
+| [How many sterile neutrinos an anomaly-free U(1) needs](research/sterile-neutrino-count/RESULT.md) | Exact counts of flavour-dependent charge assignments, a five-neutrino bound with a mod 27 obstruction, and a counterexample to a published four-neutrino claim |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Crate diagram and knob-turn data flow |
 | [LAYERS.md](LAYERS.md) | Ontology tower and smallest empirical stuff |
 | [KNOBS.md](KNOBS.md) | Inventory of default-lab knobs |
