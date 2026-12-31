@@ -213,19 +213,16 @@ impl GaugeRunning {
     /// uncertainty, not a two-loop remainder certificate, and not
     /// P3N. Complementary to [`Self::predicted_sin2_mz_interval`].
     pub fn predicted_alpha3_mz_interval(&self) -> Interval {
-        let [b1, b2, b3] = self.one_loop_betas_ratio();
+        self.predicted_alpha3_mz_shifted_interval(Interval::point(Ratio::int(0)))
+    }
+
+    /// [`Self::predicted_alpha3_mz_interval`] with the unification relation shifted to
+    /// `Σ w_i α_i⁻¹(M_Z) = S`. See [`crate::gut_threshold`] for `S`.
+    pub fn predicted_alpha3_mz_shifted_interval(&self, shift: Interval) -> Interval {
+        let (slope, offset) = self.unification_line();
         let inv_em = pdg_2022_inv_alpha_em_mz().statistical;
         let s2 = pdg_2024_sin2theta().statistical;
-        let one = Interval::point(Ratio::int(1));
-        let three_fifth = Interval::point(Ratio::new(3, 5));
-        let c2 = one - s2;
-        let a1 = three_fifth * c2 * inv_em;
-        let a2 = s2 * inv_em;
-        let b1i = Interval::point(b1);
-        let b2i = Interval::point(b2);
-        let b3i = Interval::point(b3);
-        let inv_a3 = a1 - ((b1i - b3i) / (b1i - b2i)) * (a1 - a2);
-        Interval::point(Ratio::int(1)) / inv_a3
+        (inv_em * (slope * s2 + offset) + shift).recip()
     }
 
     /// One-loop `α_em⁻¹(M_Z)` from `α_s` and `sin²θ_W` as an exact Ratio.
@@ -253,24 +250,45 @@ impl GaugeRunning {
     /// uncertainty, not a two-loop remainder certificate, and not
     /// P3N. Complementary to [`Self::predicted_alpha3_mz_interval`].
     pub fn predicted_inv_alpha_em_mz_interval(&self) -> Interval {
-        let [b1, b2, b3] = self.one_loop_betas_ratio();
+        self.predicted_inv_alpha_em_mz_shifted_interval(Interval::point(Ratio::int(0)))
+    }
+
+    /// [`Self::predicted_inv_alpha_em_mz_interval`] with the unification relation shifted to
+    /// `Σ w_i α_i⁻¹(M_Z) = S`. See [`crate::gut_threshold`] for `S`.
+    pub fn predicted_inv_alpha_em_mz_shifted_interval(&self, shift: Interval) -> Interval {
+        let (slope, offset) = self.unification_line();
         let alpha_s = pdg_2022_alpha_s_mz().statistical;
         let s2 = pdg_2024_sin2theta().statistical;
-        let one = Interval::point(Ratio::int(1));
-        let three_fifth = Interval::point(Ratio::new(3, 5));
-        let c2 = one - s2;
-        let b1i = Interval::point(b1);
-        let b2i = Interval::point(b2);
-        let b3i = Interval::point(b3);
-        let r = (b1i - b3i) / (b1i - b2i);
-        let coeff = three_fifth * c2 - r * (three_fifth * c2 - s2);
-        (one / alpha_s) / coeff
+        (alpha_s.recip() - shift) / (slope * s2 + offset)
     }
 
     /// Measured `sin²θ_W(M_Z)` (PDG MS-bar). Input to `α_1`/`α_2`; *not* used
     /// by [`Self::predicted_sin2_mz`].
     pub fn measured_sin2_mz(&self) -> f64 {
         weak_mixing_angle_sin2_mz().value()
+    }
+
+    /// Weights `w` with `Σ w_i = 0` and `Σ w_i b_i = 0`, normalized to
+    /// `w_3 = 1`. The one-loop unification relation is `Σ w_i α_i⁻¹(M_Z) = 0`;
+    /// thresholds and higher loops replace the zero by a shift `S`.
+    pub(crate) fn unification_weights(&self) -> [Ratio; 3] {
+        let [b1, b2, b3] = self.one_loop_betas_ratio();
+        [
+            (b2 - b3) / (b1 - b2),
+            -((b1 - b3) / (b1 - b2)),
+            Ratio::int(1),
+        ]
+    }
+
+    /// `(slope, offset)` of `α_3⁻¹ = α_em⁻¹ (slope · sin²θ_W + offset) + S`.
+    ///
+    /// Each input occurs once in this form, so evaluating it on intervals
+    /// gives the exact range over the input box. Writing `α_1⁻¹` and `α_2⁻¹`
+    /// separately uses each input several times and overstates that range.
+    fn unification_line(&self) -> (Interval, Interval) {
+        let [w1, w2, _] = self.unification_weights();
+        let k = Ratio::new(3, 5) * w1;
+        (Interval::point(k - w2), Interval::point(-k))
     }
 
     fn one_loop_betas_ratio(&self) -> [Ratio; 3] {
@@ -320,18 +338,16 @@ impl GaugeRunning {
     /// rational function. This is input uncertainty, not a two-loop
     /// remainder certificate, and not P3N.
     pub fn predicted_sin2_mz_interval(&self) -> Interval {
-        let [b1, b2, b3] = self.one_loop_betas_ratio();
+        self.predicted_sin2_mz_shifted_interval(Interval::point(Ratio::int(0)))
+    }
+
+    /// [`Self::predicted_sin2_mz_interval`] with the unification relation shifted to
+    /// `Σ w_i α_i⁻¹(M_Z) = S`. See [`crate::gut_threshold`] for `S`.
+    pub fn predicted_sin2_mz_shifted_interval(&self, shift: Interval) -> Interval {
+        let (slope, offset) = self.unification_line();
         let inv_em = pdg_2022_inv_alpha_em_mz().statistical;
         let alpha_s = pdg_2022_alpha_s_mz().statistical;
-        let inv_s = Interval::point(Ratio::int(1)) / alpha_s;
-        let five_thirds = Interval::point(Ratio::new(5, 3));
-        let eight_thirds = Interval::point(Ratio::new(8, 3));
-        let b1i = Interval::point(b1);
-        let b2i = Interval::point(b2);
-        let b3i = Interval::point(b3);
-        let denom = five_thirds * (b1i - b3i) + (b2i - b3i);
-        let num = denom * inv_s + (b2i - b3i) * (inv_em - eight_thirds * inv_s);
-        num / (denom * inv_em)
+        ((alpha_s.recip() - shift) / inv_em - offset) / slope
     }
 
     /// IEEE-754 view of [`Self::predicted_sin2_mz_exact`]. Not a
@@ -578,8 +594,8 @@ mod tests {
         );
         assert_eq!(Interval::parse_display(&mssm_i.to_string()), Some(mssm_i));
         assert!(
-            !mssm_i.disjoint(pdg) && !pdg.contains(mssm_i),
-            "one-loop MSSM partially overlaps the all-data fit interval: {mssm_i} vs {pdg}"
+            mssm_i.strictly_left_of(pdg),
+            "one-loop MSSM misses the all-data fit interval: {mssm_i} vs {pdg}"
         );
         assert!(!sm_i.contains(pdg) && !pdg.contains(sm_i));
         // The 3% folklore band is not this enclosure.
@@ -618,6 +634,39 @@ mod tests {
     }
 
     #[test]
+    fn input_intervals_are_the_exact_corner_range() {
+        // Each prediction is monotone in each input, so the true range over
+        // the PDG box is attained at its corners. A form that repeats an
+        // input overstates it and can hide a miss.
+        let e = pdg_2022_inv_alpha_em_mz().statistical;
+        let s2 = pdg_2024_sin2theta().statistical;
+        let a = pdg_2022_alpha_s_mz().statistical;
+        let range = |f: &dyn Fn(Ratio, Ratio) -> Ratio, x: Interval, y: Interval| {
+            let c = [f(x.lo, y.lo), f(x.lo, y.hi), f(x.hi, y.lo), f(x.hi, y.hi)];
+            Interval::new(*c.iter().min().unwrap(), *c.iter().max().unwrap())
+        };
+        // MSSM: 7 α_3⁻¹ = α_em⁻¹ (15 s² − 3).
+        let (seven, k) = (Ratio::int(7), |s: Ratio| Ratio::int(15) * s - Ratio::int(3));
+        let run = GaugeRunning::mssm();
+        assert_eq!(
+            run.predicted_alpha3_mz_interval(),
+            range(&|e, s| seven / (e * k(s)), e, s2)
+        );
+        assert_eq!(
+            run.predicted_inv_alpha_em_mz_interval(),
+            range(&|a, s| seven / (a * k(s)), a, s2)
+        );
+        assert_eq!(
+            run.predicted_sin2_mz_interval(),
+            range(
+                &|a, e| (seven / (a * e) + Ratio::int(3)) / Ratio::int(15),
+                a,
+                e
+            )
+        );
+    }
+
+    #[test]
     fn coupling_unification_input_interval_contains_the_centre_and_misses_the_pdg_hull() {
         let sm = GaugeRunning::standard_model();
         let mssm = GaugeRunning::mssm();
@@ -636,7 +685,7 @@ mod tests {
             "coupling-unification input interval Display must independently parse"
         );
         assert_eq!(Interval::parse_display(&mssm_i.to_string()), Some(mssm_i));
-        assert_eq!(mssm_i.hi, Ratio::new(1_750_000_000, 14_957_548_497));
+        assert_eq!(mssm_i.hi, Ratio::new(22_400, 191_913));
         assert!(mssm_i.hi < pdg.lo, "MSSM {mssm_i} vs PDG α_s {pdg}");
         assert!(!sm_i.contains(pdg) && !pdg.contains(sm_i));
         let folklore = sm

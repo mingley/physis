@@ -63,6 +63,18 @@ The project keeps `unsafe`-free pure Rust and honest epistemic tags.
   No lab claim or verdict changes.
   [Result, proofs and limits](docs/research/sterile-neutrino-count/RESULT.md)
 
+- The three GUT interval cells (`gut.weinberg-angle-mz-interval`,
+  `gut.coupling-unification-interval`, `gut.inverse-alpha-em-mz-interval`)
+  now allow for two-loop running and unknown superpartner and heavy masses
+  before deciding. The MSSM moves from `excluded` to `inconclusive` for the
+  strong and electromagnetic couplings; minimal SU(5) stays excluded across
+  the whole declared box. The one-loop input ranges are now exact. The
+  earlier forms overstated them, which made the MSSM strong-coupling miss
+  look like `0.00000222` when it is `0.00028`. The claim statements changed,
+  so their identity hashes and certificates are new, and earlier journals
+  of these cells replay as `MISMATCH`.
+  [Scan, assumptions and bounds](specs/013-grand-unification.md#thresholds-and-two-loop-running-what-the-miss-means)
+
 - **C2.4: substantive GR formalization (first Bianchi).** The live
   tensor expression comes first: a Schwarzschild Γ/Riemann engine
   (numeric derivatives, generic 4×4 inverse) contracts the
