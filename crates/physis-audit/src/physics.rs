@@ -38,6 +38,7 @@ const fn f(theory: &'static str, fork: &'static str, claim: &'static str) -> Fal
 
 /// Broken encodings the standing claims must catch.
 pub const FALSIFIERS: &[Falsifier] = &[
+    f("klein-gordon", "add-next-nearest", "field.causal"),
     f("wilson-u1", "add-link-mass", "gauge.invariant"),
     f("wilson-su2", "add-link-mass", "gauge.invariant"),
     f("wilson-su3", "add-link-mass", "gauge.invariant"),

@@ -20,6 +20,8 @@ The project keeps `unsafe`-free pure Rust and honest epistemic tags.
   pure U(1) was said to have a Landau pole; and
   `gr.cosmological-constant-small` accepted Λ up to 0.01 Planck units,
   about 105 orders of magnitude too large for the solar system.
+  `field.causal` called a negative mass² superluminal because it tested
+  group velocity; it now tests the signal front, which stays at c.
   Verdicts that ignored their physics are now computed:
   `gauge.invariant`, `gauge.asymptotic-freedom`,
   `gr.schwarzschild-reciprocal`, `gr.first-bianchi`,

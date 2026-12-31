@@ -61,7 +61,7 @@ There is nothing tabulated here: the module computes ω_j² or E_j for every mod
 | `field.finite-modes` | N normal modes | N = `sites` |
 | `field.dispersion-continuum-limit` | long-wavelength ω² matches m² + k² | computed relative error < 5% on the longest non-zero mode. Domain: that mode, not Nyquist, not the Richardson `|k a| < 1` probe |
 | `field.stable` | vacuum bounded below | `min_j ω_j² ≥ 0` and `V` sampled at a large φ. Domain: quadratic Klein-Gordon potential. `add-quartic` appends `potential minus-phi4` and this cell fails. That is not a knob |
-| `field.causal` | group velocity ≤ c | `max_j |dω/dk| ≤ c` |
+| `field.causal` | signals travel no faster than c | front speed of the continuum limit, `√((ω²(k) − ω²(0))/k²) ≤ c`. The mass term drops out. `add-next-nearest` widens the stencil without renormalizing it, the front moves at √2 c, and this cell fails |
 | `field.local` | nearest-neighbour coupling | structural: the IR package is `laplacian nn` on `klein-gordon`. Domain: nearest-neighbour 1D periodic lattice. `add-next-nearest` appends `laplacian nnn` and this cell fails. That is not a knob. On `dirac-fermion` (named domain: nearest-neighbour 1D lattice Dirac), live hopping is `sin(ka)/a`. `add-next-nearest` appends `dirac nnn` and the kinetic piece `c sin(2ka)/a` is the next-nearest residual, so this cell fails. That is not a knob. Wilson r stays nearest-neighbour |
 | `field.second-order-accurate` | discretization error ∝ a² | computed Richardson order p ≈ 2 when `|k a| < 1` at a fixed probe k. If `|k a| ≥ 1`, **undecidable** / `inconclusive` (`InsufficientPrecision`): too coarse to certify the stencil, not a failed theorem. The 1.8–2.2 window is not P3N. |
 | `fermion.no-doublers` | one light fermion in the Brillouin zone | computed on `dirac-fermion` (named domain: naive 1D lattice Dirac). **fails** on the live encoding: `sin(ka) = 0` at `k = 0` and `k = π/a`. `add-wilson` appends `dirac wilson` and the edge copy has mass `m + 2r/a`, so this cell holds. That is not a knob. Inapplicable on odd `N` (no `k = π/a` mode) and on Klein–Gordon |
@@ -74,9 +74,9 @@ physis set klein-gordon mass_squared -1
 ```
 
 `mass_squared: 1 → -1` flips `field.stable` `holds → fails` (the zero mode has
-`ω² < 0`) and also `field.causal` `holds → fails` (a tachyonic mode has
-imaginary frequency and an ill-defined, effectively superluminal group
-velocity). This is the *same* instability notion as the bosonic string's
+`ω² < 0`). `field.causal` still holds: a negative mass² makes group velocities
+exceed c or lose meaning, but the signal front stays on the light cone, so the
+field is unstable rather than faster than light. This is the *same* instability notion as the bosonic string's
 tachyon (`consistency.no-tachyon` in the string lab), but here it is computed
 from the lattice spectrum rather than encoded.
 

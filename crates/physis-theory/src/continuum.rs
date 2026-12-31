@@ -194,11 +194,18 @@ impl KleinGordonField {
             .fold(f64::INFINITY, f64::min)
     }
 
-    /// Largest group velocity dω/dk over the modes.
-    ///
-    /// A tachyonic mode (ω² < 0) has an imaginary frequency and no sensible,
-    /// causal group velocity, so the field is treated as non-causal. The
-    /// massless zero mode (ω² = 0) is fine: its group velocity is 0.
+    /// Speed of the signal front in the continuum limit: `v² = (ω²(k) − ω²(0))/k²`
+    /// as `a → 0`. The front is set by the highest derivatives alone, so the
+    /// mass term drops out for either sign.
+    fn signal_speed(&self) -> f64 {
+        const K: f64 = 1.0;
+        const A: f64 = 1e-3;
+        (self.stencil(K, A) / (K * K)).sqrt()
+    }
+
+    /// Largest group velocity dω/dk over the modes. Not a signal speed: with a
+    /// negative mass² it exceeds c, or has no real value, while the front still
+    /// moves at c. Infinite when some mode has ω² < 0.
     fn max_group_velocity(&self) -> f64 {
         let a = self.spacing;
         let mut max = 0.0_f64;
@@ -229,6 +236,11 @@ impl KleinGordonField {
     /// wavenumber `k`, for lattice spacing `a`. Nearest-neighbour is
     /// `(4/a²) sin²(ka/2)`; a next-nearest term adds `(1/a²) sin²(ka)`.
     fn dispersion_abs_error(&self, k: f64, a: f64) -> f64 {
+        (self.stencil(k, a) - k * k).abs()
+    }
+
+    /// Fourier symbol of the lattice `−∂²` at wavenumber `k` and spacing `a`.
+    fn stencil(&self, k: f64, a: f64) -> f64 {
         let s = (k * a / 2.0).sin();
         let nn = (4.0 / (a * a)) * s * s;
         let nnn = if self.next_nearest {
@@ -237,7 +249,7 @@ impl KleinGordonField {
         } else {
             0.0
         };
-        (nn + nnn - k * k).abs()
+        nn + nnn
     }
 
     /// Empirical convergence order p, from the error at spacing `a` vs `a/2`:
@@ -455,7 +467,7 @@ impl Theory for KleinGordonField {
             .with_domain(stable_domain()),
             Claim::new(
                 CAUSAL,
-                "The group velocity is bounded by c.",
+                "Signals travel no faster than c (front speed of the continuum limit).",
                 LayerId::Field,
                 ClaimClass::ModelInternal,
             ),
@@ -532,12 +544,20 @@ impl Theory for KleinGordonField {
                 }
             }
             CAUSAL => {
-                let v = self.max_group_velocity();
-                if v <= 1.0 + 1e-9 {
-                    Verdict::holds(claim, format!("max group velocity {v:.4} ≤ c"))
+                let v = self.signal_speed();
+                let vg = self.max_group_velocity();
+                let group = if vg.is_finite() {
+                    format!("max group velocity on the lattice {vg:.4}")
                 } else {
-                    Verdict::fails(claim, format!("superluminal group velocity {v:.4} > c"))
+                    "some modes grow instead of propagating (ω² < 0): an instability, not a faster signal"
+                        .to_string()
+                };
+                if v <= 1.0 + 1e-6 {
+                    Verdict::holds(claim, format!("signal front speed {v:.4} ≤ c"))
+                } else {
+                    Verdict::fails(claim, format!("superluminal signal front {v:.4} > c"))
                 }
+                .with_evidence([group])
             }
             LOCAL => {
                 if self.next_nearest {
@@ -1214,31 +1234,80 @@ mod tests {
     #[test]
     fn negative_mass_squared_is_a_computed_tachyon() {
         // The field knob → verdict diff: a negative mass² destabilizes the field
-        // and, being an imaginary frequency, also makes it non-causal.
+        // but not its light cone: the mass term does not move the front.
         let mut f = KleinGordonField::default();
         assert_eq!(verdict(&f, STABLE), VerdictKind::Holds);
         assert_eq!(verdict(&f, CAUSAL), VerdictKind::Holds);
         f.set("mass_squared", KnobValue::Float(-1.0)).unwrap();
         assert_eq!(verdict(&f, STABLE), VerdictKind::Fails);
-        assert_eq!(verdict(&f, CAUSAL), VerdictKind::Fails);
+        assert_eq!(verdict(&f, CAUSAL), VerdictKind::Holds);
+    }
+
+    /// Largest |φ| beyond `r = t + margin` relative to the largest inside,
+    /// after a kick at one site, evolved mode by mode.
+    fn leak_outside_cone(f: &KleinGordonField, t: f64, margin: f64) -> f64 {
+        let n = f.sites;
+        let (mut inside, mut outside) = (0.0_f64, 0.0_f64);
+        for x in 0..=n / 2 {
+            let phi: f64 = (0..n)
+                .map(|j| {
+                    let w2 = f.omega_sq(j);
+                    let w = w2.abs().sqrt();
+                    let g = if w == 0.0 {
+                        t
+                    } else if w2 > 0.0 {
+                        (w * t).sin() / w
+                    } else {
+                        (w * t).sinh() / w
+                    };
+                    g * (2.0 * PI * f64::from(j) * f64::from(x) / f64::from(n)).cos()
+                })
+                .sum();
+            if f64::from(x) * f.spacing > t + margin {
+                outside = outside.max(phi.abs());
+            } else {
+                inside = inside.max(phi.abs());
+            }
+        }
+        outside / inside
     }
 
     #[test]
-    fn even_a_slightly_negative_mass_squared_flips_both() {
-        // Regression: when only the zero mode is tachyonic, both stable and
-        // causal must still fail (the j=0 mode must not be skipped).
+    fn tachyon_signal_stays_in_the_light_cone_and_a_wider_stencil_does_not() {
+        for m2 in [1.0, 0.0, -1.0] {
+            let f = KleinGordonField {
+                sites: 512,
+                spacing: 0.05,
+                mass_squared: m2,
+                ..Default::default()
+            };
+            assert!(leak_outside_cone(&f, 5.0, 1.0) < 1e-6, "m²={m2}");
+            assert!((f.signal_speed() - 1.0).abs() < 1e-6);
+            let fast = KleinGordonField {
+                next_nearest: true,
+                ..f
+            };
+            assert!(leak_outside_cone(&fast, 5.0, 1.0) > 1e-3, "m²={m2}");
+            assert_eq!(verdict(&fast, CAUSAL), VerdictKind::Fails);
+        }
+    }
+
+    #[test]
+    fn even_a_slightly_negative_mass_squared_is_unstable() {
+        // Regression: when only the zero mode is tachyonic, stable must still
+        // fail (the j=0 mode must not be skipped).
         for &m2 in &[-0.05_f64, -1.0] {
             let mut f = KleinGordonField::default();
             f.set("mass_squared", KnobValue::Float(m2)).unwrap();
             assert_eq!(verdict(&f, STABLE), VerdictKind::Fails, "m²={m2}");
-            assert_eq!(verdict(&f, CAUSAL), VerdictKind::Fails, "m²={m2}");
+            assert_eq!(verdict(&f, CAUSAL), VerdictKind::Holds, "m²={m2}");
         }
         // And on a tiny lattice where only the zero mode can be tachyonic.
         let mut small = KleinGordonField::default();
         small.set("sites", KnobValue::UInt(2)).unwrap();
         small.set("mass_squared", KnobValue::Float(-1.0)).unwrap();
         assert_eq!(verdict(&small, STABLE), VerdictKind::Fails);
-        assert_eq!(verdict(&small, CAUSAL), VerdictKind::Fails);
+        assert_eq!(verdict(&small, CAUSAL), VerdictKind::Holds);
     }
 
     #[test]
@@ -1464,7 +1533,7 @@ mod tests {
         );
         f.set("mass_squared", KnobValue::Float(-1.0)).unwrap();
         assert_eq!(verdict(&f, STABLE), VerdictKind::Fails);
-        assert_eq!(verdict(&f, CAUSAL), VerdictKind::Fails);
+        assert_eq!(verdict(&f, CAUSAL), VerdictKind::Holds);
         let probes = KleinGordonField::default().structural_mutations();
         let q = probes
             .iter()
