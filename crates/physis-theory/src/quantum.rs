@@ -26,7 +26,7 @@ use physis_core::id::LayerId;
 use physis_core::knob::{KnobDomain, KnobSpec, KnobValue, Knobbed};
 use physis_core::ParameterOrigin;
 use physis_ir::{apply_mutation, parse_package, render_package, PackageMutation, TheoryPackage};
-use physis_model::{expectation4, spin_measurement, tensor2, Complex, Ket, World};
+use physis_model::{expectation4, spin_measurement, tensor2, Complex, Ket, Mat4, World};
 
 use crate::critique::{report_from_rows, ExperimentReport};
 use crate::framework::Theory;
@@ -128,6 +128,68 @@ fn singlet_correlator(a: f64, b: f64) -> f64 {
     expectation4(&op, &BellTest::singlet())
         .map(|c| c.re)
         .unwrap_or(f64::NAN)
+}
+
+/// Settings per side in the Bell-operator scan. A multiple of four, so the
+/// optimum at right angles is on the grid.
+const BELL_NORM_STEPS: usize = 24;
+
+/// Upper bound on the largest `|eigenvalue|` of a Hermitian 4×4 matrix, tight
+/// to `4^(2^-n)`: `ρ(M) ≤ ‖M^(2^n)‖_F^(1/2^n)`, by repeated squaring.
+fn spectral_radius(m: &Mat4) -> f64 {
+    const SQUARINGS: i32 = 40;
+    let mut m = *m;
+    let mut log = 0.0_f64;
+    for n in 0..=SQUARINGS {
+        let f = m
+            .iter()
+            .flatten()
+            .map(|c| c.re * c.re + c.im * c.im)
+            .sum::<f64>()
+            .sqrt();
+        if f == 0.0 {
+            return 0.0;
+        }
+        log += f.ln() / 2f64.powi(n);
+        let a = m.map(|row| row.map(|c| c * Complex::from_re(1.0 / f)));
+        m = [[Complex::ZERO; 4]; 4];
+        for (i, row) in a.iter().enumerate() {
+            for (k, x) in row.iter().enumerate() {
+                for j in 0..4 {
+                    m[i][j] = m[i][j] + *x * a[k][j];
+                }
+            }
+        }
+    }
+    log.exp()
+}
+
+/// `A⊗B − A⊗B' + A'⊗B + A'⊗B'` at four measurement angles.
+fn bell_operator(a: f64, a2: f64, b: f64, b2: f64) -> Mat4 {
+    let mut op = [[Complex::ZERO; 4]; 4];
+    for (x, y, sign) in [(a, b, 1.0), (a, b2, -1.0), (a2, b, 1.0), (a2, b2, 1.0)] {
+        let t = tensor2(spin_measurement(x), spin_measurement(y));
+        for (row, trow) in op.iter_mut().zip(&t) {
+            for (c, tc) in row.iter_mut().zip(trow) {
+                *c = *c + *tc * Complex::from_re(sign);
+            }
+        }
+    }
+    op
+}
+
+/// Largest `|⟨S⟩|` over all two-qubit states and a grid of settings. The first
+/// angle on each side is zero by a local rotation.
+fn max_bell_operator_norm() -> f64 {
+    let step = PI / BELL_NORM_STEPS as f64;
+    let mut best = 0.0_f64;
+    for i in 0..BELL_NORM_STEPS {
+        for j in 0..BELL_NORM_STEPS {
+            let op = bell_operator(0.0, i as f64 * step, 0.0, j as f64 * step);
+            best = best.max(spectral_radius(&op));
+        }
+    }
+    best
 }
 
 /// Maximum `|S|` any local hidden-variable model can reach, by enumerating all
@@ -491,19 +553,28 @@ impl Theory for BellTest {
                 }
             }
             TSIRELSON_BOUND => {
-                // Computed, not asserted: maximize |S| over all measurement
-                // angles and confirm no quantum strategy exceeds 2√2.
-                let smax = self.max_chsh_over_angles();
+                // Computed, not asserted: bound the CHSH operator over all
+                // states and settings and confirm none exceeds 2√2.
+                // The operator norm covers every state; the state's own maximum
+                // is what this encoding actually reaches.
+                let own = self.max_chsh_over_angles();
+                let norm = max_bell_operator_norm();
+                let smax = own.max(norm);
                 let tsirelson = 2.0 * 2.0_f64.sqrt();
                 if smax <= tsirelson + 1e-6 {
                     Verdict::holds(claim,
                         format!(
-                            "maximizing over angles gives |S|max = {smax:.4} ≤ 2√2 ≈ {tsirelson:.4}"
+                            "over every two-qubit state and angle |S|max = {smax:.4} ≤ 2√2 ≈ {tsirelson:.4}"
                         ),
                     )
-                    .with_evidence([format!(
-                        "brute-force over a {ANGLE_STEPS}³ angle grid; no setting exceeds 2√2 (Tsirelson)"
-                    )])
+                    .with_evidence([
+                        format!(
+                            "largest eigenvalue of the CHSH operator over a {BELL_NORM_STEPS}² grid of settings = {norm:.6}"
+                        ),
+                        format!("this encoding's own state reaches {own:.4}"),
+                        "two ±1 observables per side reduce to qubits (Jordan's lemma, cited)"
+                            .to_string(),
+                    ])
                 } else {
                     Verdict::fails(
                         claim,
@@ -605,6 +676,14 @@ pub fn bell() -> ExperimentReport {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn bell_operator_norm_is_tsirelson_and_beats_any_one_state() {
+        let t = 2.0 * 2.0_f64.sqrt();
+        assert!((max_bell_operator_norm() - t).abs() < 1e-9);
+        // Commuting settings on one side: the norm drops to the local bound.
+        assert!((spectral_radius(&bell_operator(0.0, 0.0, 0.0, 1.0)) - 2.0).abs() < 1e-9);
+    }
     use physis_core::claim::VerdictKind;
 
     fn verdict(t: &dyn Theory, id: &str) -> VerdictKind {

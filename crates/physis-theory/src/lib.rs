@@ -13,6 +13,7 @@
 #![forbid(unsafe_code)]
 #![warn(missing_docs)]
 
+mod anomaly12;
 pub mod blackbody;
 pub mod claims;
 pub mod computation;
@@ -26,6 +27,7 @@ pub mod gauge_field;
 pub mod geometry;
 pub mod gravity;
 pub mod gut;
+mod lattice_links;
 pub mod olbers;
 pub mod quantum;
 pub mod relativity;

@@ -39,6 +39,9 @@ use physis_model::{GaugeGroup, Manifold, SimpleGroup, Spectrum, World};
 
 use crate::critique::{report_from_rows, ExperimentReport};
 use crate::framework::Theory;
+use crate::lattice_links::{
+    gauge_shift, leading_ratio_per_beta, one_loop_b0, plaquette_ratio, ActionTerms,
+};
 
 /// Unimproved Wilson stencil: 1×1 plaquettes.
 const PLAQUETTE_EQ: &str = "wilson-plaquette 1x1";
@@ -46,6 +49,13 @@ const PLAQUETTE_EQ: &str = "wilson-plaquette 1x1";
 const RECTANGLE_EQ: &str = "wilson-rectangle 2x1";
 /// Fundamental Higgs (screening / perimeter law).
 const HIGGS_EQ: &str = "higgs fundamental";
+/// Bare link term `m² Re Tr U`, the lattice Proca mass. It breaks gauge
+/// invariance. Not a knob.
+const LINK_MASS_EQ: &str = "link-mass re-tr-u";
+/// Fundamental Dirac flavours past the asymptotic-freedom bound `11N/2`.
+/// Not a knob.
+const FLAVOURS_EQ: &str = "quarks fundamental 17";
+const FORK_FLAVOURS: u32 = 17;
 /// Higgs Yukawa mass in lattice units. Evidence, not a knob.
 const HIGGS_SCREENING_MASS: f64 = 1.0;
 
@@ -67,31 +77,76 @@ fn gauge_confining_domain() -> DomainOfValidity {
     )
 }
 
-fn parse_wilson_stencil(pkg: &TheoryPackage) -> Result<(bool, bool), String> {
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+struct WilsonForks {
+    rectangle: bool,
+    higgs: bool,
+    link_mass: bool,
+    flavours: bool,
+}
+
+impl WilsonForks {
+    fn terms(self) -> ActionTerms {
+        ActionTerms {
+            rectangle: self.rectangle,
+            higgs: self.higgs,
+            link_mass: self.link_mass,
+        }
+    }
+
+    fn is_pure_plaquette(self) -> bool {
+        self == Self::default()
+    }
+
+    /// Every fork of the live package that is not already active, by label.
+    fn offers(self, matter: bool) -> Vec<(&'static str, &'static str)> {
+        let mut out = Vec::new();
+        if !self.rectangle {
+            out.push(("add-rectangle", RECTANGLE_EQ));
+        }
+        if !self.higgs {
+            out.push(("add-higgs", HIGGS_EQ));
+        }
+        if !self.link_mass {
+            out.push(("add-link-mass", LINK_MASS_EQ));
+        }
+        if matter && !self.flavours {
+            out.push(("add-17-flavours", FLAVOURS_EQ));
+        }
+        out
+    }
+}
+
+fn parse_wilson_stencil(pkg: &TheoryPackage) -> Result<WilsonForks, String> {
     let mut plaquette = false;
-    let mut rectangle = false;
-    let mut higgs = false;
+    let mut forks = WilsonForks::default();
     for eq in &pkg.equations {
         match eq.trim() {
             PLAQUETTE_EQ => plaquette = true,
-            RECTANGLE_EQ => rectangle = true,
-            HIGGS_EQ => higgs = true,
+            RECTANGLE_EQ => forks.rectangle = true,
+            HIGGS_EQ => forks.higgs = true,
+            LINK_MASS_EQ => forks.link_mass = true,
+            FLAVOURS_EQ => forks.flavours = true,
             _ => {}
         }
     }
     if !plaquette {
         return Err(format!("{} package has no 1x1 Wilson plaquette", pkg.id));
     }
-    Ok((rectangle, higgs))
+    Ok(forks)
 }
 
-fn wilson_package(id: &str, name: &str, rectangle: bool, higgs: bool) -> TheoryPackage {
+fn wilson_package(id: &str, name: &str, forks: WilsonForks) -> TheoryPackage {
     let mut equations = vec![PLAQUETTE_EQ.to_string()];
-    if rectangle {
-        equations.push(RECTANGLE_EQ.to_string());
-    }
-    if higgs {
-        equations.push(HIGGS_EQ.to_string());
+    for (active, eq) in [
+        (forks.rectangle, RECTANGLE_EQ),
+        (forks.higgs, HIGGS_EQ),
+        (forks.link_mass, LINK_MASS_EQ),
+        (forks.flavours, FLAVOURS_EQ),
+    ] {
+        if active {
+            equations.push(eq.to_string());
+        }
     }
     TheoryPackage {
         id: id.to_string(),
@@ -174,14 +229,14 @@ fn su_casimir_fundamental(n: f64) -> f64 {
     (n * n - 1.0) / (2.0 * n)
 }
 
-/// The **exact** string tension of 2D SU(N) Yang–Mills for a fundamental Wilson
+/// The **continuum** string tension of 2D SU(N) Yang–Mills for a fundamental Wilson
 /// loop, `σ = (g²/2)·C₂(fund) = (N²−1)/(2β)` with `β = 2N/g²`.
 ///
 /// Two-dimensional Yang–Mills is exactly solvable (Migdal, Witten): the
-/// fundamental Wilson loop obeys an exact area law `⟨W⟩ = exp(−σ·Area)`. Since
-/// `σ > 0` for every finite `β`, 2D SU(N) confines at **all** couplings — a
-/// theorem, the non-abelian analogue of the 2D compact-U(1) result.
-fn exact_2d_string_tension_sun(n: f64, beta: f64) -> f64 {
+/// fundamental Wilson loop obeys an exact area law `⟨W⟩ = exp(−σ·Area)` with
+/// this `σ`. On the lattice it is only the `β → ∞` limit; the exact lattice
+/// value is `−ln` of [`plaquette_ratio`].
+fn continuum_2d_string_tension_sun(n: f64, beta: f64) -> f64 {
     // σ = (g²/2)·C₂ with g² = 2N/β ⇒ σ = (N/β)·C₂(fund) = (N²−1)/(2β).
     (n / beta) * su_casimir_fundamental(n)
 }
@@ -275,34 +330,118 @@ pub fn gauge_rows() -> [&'static str; 5] {
     ]
 }
 
-/// Leading-order strong-coupling string tension `σ = −ln(β / 2N²)`.
-///
-/// This is the first term of the convergent strong-coupling (high-temperature)
-/// expansion of the fundamental Wilson loop. `σ > 0` is a genuine area law
-/// (confinement) in that regime; the expansion breaks down at large β. `n_group`
-/// is the SU(N) rank for non-abelian groups, and 1 for compact U(1).
-fn strong_coupling_string_tension(beta: f64, n_group: f64) -> f64 {
-    -(beta / (2.0 * n_group * n_group)).ln()
+/// Leading strong-coupling string tension `σ₁ = −ln(c β)`, where `c β` is the
+/// small-β limit of the plaquette ratio: `c` is 1/2 for U(1), 1/4 for SU(2),
+/// and `1/(2N²)` for N ≥ 3.
+fn strong_coupling_string_tension(beta: f64, group_n: usize) -> f64 {
+    -(beta * leading_ratio_per_beta(group_n)).ln()
 }
 
-/// Verdict for the computed strong-coupling area law.
-fn strong_coupling_verdict(beta: f64, n_group: f64, claim: &Claim) -> Verdict {
-    let sigma = strong_coupling_string_tension(beta, n_group);
-    if sigma > 0.0 {
+/// Largest size of the first correction, relative to the leading term, at
+/// which the leading term is still reported as a string tension.
+const STRONG_COUPLING_CORRECTION_MAX: f64 = 0.1;
+
+/// First correction to `σ = −ln u`: any tile of the minimal surface can bulge
+/// into one of `2(D − 2)` cubes, which adds `−2(D − 2) u⁴`. In 2D there is
+/// nowhere to bulge and the leading term is exact.
+fn strong_coupling_correction(u: f64, dimension: u8) -> f64 {
+    2.0 * f64::from(dimension.saturating_sub(2)) * u.powi(4)
+}
+
+fn strong_coupling_verdict(beta: f64, group_n: usize, dimension: u8, claim: &Claim) -> Verdict {
+    let Some(u) = plaquette_ratio(group_n, beta) else {
+        return Verdict::undecidable(claim, "no character integral for this group");
+    };
+    let sigma = -u.ln();
+    let correction = strong_coupling_correction(u, dimension) / sigma;
+    let evidence = [
+        format!(
+            "one-plaquette ratio u = ⟨Re Tr U⟩/N = {u:.4}, σ = −ln u = {sigma:.3}; small-β form −ln({}·β) = {:.3}",
+            leading_ratio_per_beta(group_n),
+            strong_coupling_string_tension(beta, group_n)
+        ),
+        format!(
+            "first correction 2(D−2)u⁴ is {:.1}% of σ in {dimension}D (limit {:.0}%)",
+            correction * 100.0,
+            STRONG_COUPLING_CORRECTION_MAX * 100.0
+        ),
+    ];
+    if group_n == 1 && dimension == 4 && beta >= BETA_C_4D {
+        Verdict::fails(
+            claim,
+            format!("β = {beta} is in the 4D Coulomb phase (β_c ≈ {BETA_C_4D}): no area law"),
+        )
+        .with_evidence(evidence)
+    } else if sigma > 0.0 && correction <= STRONG_COUPLING_CORRECTION_MAX {
         Verdict::holds(
             claim,
             format!("leading strong-coupling string tension σ = {sigma:.3} > 0: area law"),
         )
-        .with_evidence([
-            "first term of the convergent strong-coupling expansion of the Wilson loop".to_string(),
-        ])
+        .with_evidence(evidence)
     } else {
-        Verdict::fails(claim,
-            format!(
-                "σ = {sigma:.3} ≤ 0 at β = {beta}: the strong-coupling expansion gives no area law here"
-            ),
+        Verdict::undecidable(
+            claim,
+            format!("β = {beta} is not strong coupling: the leading term is not a string tension"),
         )
+        .with_evidence(evidence)
     }
+}
+
+/// Gauge invariance, computed on explicit links rather than quoted.
+fn gauge_invariance_verdict(group_n: usize, forks: WilsonForks, claim: &Claim) -> Verdict {
+    let shift = gauge_shift(group_n, forks.terms());
+    let evidence = [format!(
+        "random-phase links on a 2x1 patch: |S[Uᵍ] − S[U]| = {:.1e} while the largest link trace moves by {:.2}",
+        shift.action, shift.links
+    )];
+    if shift.links < 1e-3 {
+        Verdict::undecidable(claim, "the trial gauge transformation is trivial")
+            .with_evidence(evidence)
+    } else if shift.action < 1e-10 {
+        Verdict::holds(
+            claim,
+            "the action is unchanged by U_μ(x) → g(x) U_μ(x) g(x+μ̂)† on explicit links",
+        )
+        .with_evidence(evidence)
+    } else {
+        Verdict::fails(
+            claim,
+            "the action changes under U_μ(x) → g(x) U_μ(x) g(x+μ̂)†",
+        )
+        .with_evidence(evidence)
+    }
+}
+
+/// Sign of the one-loop coefficient of the encoded matter content.
+fn asymptotic_freedom_verdict(
+    group_n: usize,
+    dimension: u8,
+    forks: WilsonForks,
+    claim: &Claim,
+) -> Verdict {
+    if dimension != 4 {
+        return Verdict::inapplicable(
+            claim,
+            "the gauge coupling is dimensionless only in 4D; below 4D it has a mass scale",
+        );
+    }
+    let flavours = if forks.flavours { FORK_FLAVOURS } else { 0 };
+    let b0 = one_loop_b0(group_n, flavours, u32::from(forks.higgs));
+    let evidence = [format!(
+        "one-loop b₀ = {b0:.3} with n_f = {flavours} Dirac and n_s = {} complex scalars (dg/d ln μ = −b₀ g³/16π²)",
+        u32::from(forks.higgs)
+    )];
+    if b0 > 0.0 {
+        Verdict::holds(claim, "b₀ > 0: the coupling runs to zero at high energy")
+    } else if b0 == 0.0 {
+        Verdict::fails(
+            claim,
+            "b₀ = 0: a pure abelian gauge field has nothing to screen it, so the coupling does not run",
+        )
+    } else {
+        Verdict::fails(claim, "b₀ < 0: the coupling grows with energy (Landau pole)")
+    }
+    .with_evidence(evidence)
 }
 
 /// Approximate 4D compact-U(1) deconfinement coupling (β = 1/g²).
@@ -346,8 +485,7 @@ pub struct WilsonU1 {
     dimension: u8,
     beta: f64,
     sites_per_side: u32,
-    rectangle: bool,
-    higgs: bool,
+    forks: WilsonForks,
 }
 
 impl Default for WilsonU1 {
@@ -357,15 +495,14 @@ impl Default for WilsonU1 {
             dimension: 4,
             beta: 1.0,
             sites_per_side: 8,
-            rectangle: false,
-            higgs: false,
+            forks: WilsonForks::default(),
         }
     }
 }
 
 impl WilsonU1 {
     fn is_confining(&self) -> bool {
-        if self.higgs {
+        if self.forks.higgs {
             return false;
         }
         match self.dimension {
@@ -378,26 +515,20 @@ impl WilsonU1 {
     /// and, when forked, `wilson-rectangle 2x1` and/or `higgs fundamental`.
     /// Knobs stay on the struct.
     pub fn package(&self) -> TheoryPackage {
-        wilson_package(self.id(), self.name(), self.rectangle, self.higgs)
+        wilson_package(self.id(), self.name(), self.forks)
     }
 
     /// Load a Wilson stencil from a package. Knobs default; overlay them from a
     /// live field when forking.
     pub fn from_package(pkg: &TheoryPackage) -> Result<Self, String> {
-        let (rectangle, higgs) = parse_wilson_stencil(pkg)?;
+        let forks = parse_wilson_stencil(pkg)?;
+        if forks.flavours {
+            return Err("compact U(1) package has no coloured quarks".into());
+        }
         Ok(Self {
-            rectangle,
-            higgs,
+            forks,
             ..Self::default()
         })
-    }
-
-    fn rectangle_equation() -> String {
-        RECTANGLE_EQ.to_string()
-    }
-
-    fn higgs_equation() -> String {
-        HIGGS_EQ.to_string()
     }
 }
 
@@ -476,7 +607,7 @@ impl Theory for WilsonU1 {
                 self.sites_per_side,
                 self.dimension,
                 self.beta,
-                if self.higgs {
+                if self.forks.higgs {
                     "Higgs screening"
                 } else if self.is_confining() {
                     "confining"
@@ -531,17 +662,24 @@ impl Theory for WilsonU1 {
     }
     fn evaluate(&self, claim: &Claim) -> Verdict {
         match claim.id_str() {
-            STRONG_COUPLING_AREA_LAW => strong_coupling_verdict(self.beta, 1.0, claim),
+            STRONG_COUPLING_AREA_LAW => {
+                strong_coupling_verdict(self.beta, 1, self.dimension, claim)
+            }
             EXACT_AREA_LAW_2D => {
-                if self.rectangle {
+                if self.forks.rectangle {
                     Verdict::inapplicable(
                         claim,
                         "exact plaquette factorization is the unimproved 1x1 Wilson action; a 2x1 rectangle term is a new encoding",
                     )
-                } else if self.higgs {
+                } else if self.forks.higgs {
                     Verdict::inapplicable(
                         claim,
                         "exact plaquette factorization is pure 2D Yang-Mills; a fundamental Higgs is a new encoding",
+                    )
+                } else if !self.forks.is_pure_plaquette() {
+                    Verdict::inapplicable(
+                        claim,
+                        "exact plaquette factorization is the pure Wilson action; this package has extra terms",
                     )
                 } else if self.dimension == 2 {
                     let tm = transfer_matrix_check(self.beta);
@@ -581,14 +719,10 @@ impl Theory for WilsonU1 {
                     )
                 }
             }
-            ASYMPTOTIC_FREEDOM => Verdict::fails(claim,
-                "abelian U(1) is not asymptotically free: the coupling grows with energy (Landau pole)",
-            ),
-            GAUGE_INVARIANT => Verdict::holds(claim,
-                "plaquette action is invariant under U_μ(x) → g(x) U_μ(x) g(x+μ̂)†",
-            ),
+            ASYMPTOTIC_FREEDOM => asymptotic_freedom_verdict(1, self.dimension, self.forks, claim),
+            GAUGE_INVARIANT => gauge_invariance_verdict(1, self.forks, claim),
             GAUGE_LOCAL => {
-                if self.rectangle {
+                if self.forks.rectangle {
                     Verdict::fails(
                         claim,
                         "2x1 rectangle term: the action couples next-nearest links",
@@ -601,7 +735,13 @@ impl Theory for WilsonU1 {
                 }
             }
             CONFINING => {
-                if self.higgs {
+                if self.forks.flavours {
+                    Verdict::fails(
+                        claim,
+                        "dynamical fundamental quarks break the string: static charges are screened",
+                    )
+                    .asserted()
+                } else if self.forks.higgs {
                     higgs_screening_fail(claim)
                 } else {
                     match self.dimension {
@@ -646,8 +786,7 @@ impl Theory for WilsonU1 {
     fn reparse_package(&self, pkg: &TheoryPackage) -> Result<Box<dyn Theory>, String> {
         let parsed = Self::from_package(pkg)?;
         let mut fork = self.clone();
-        fork.rectangle = parsed.rectangle;
-        fork.higgs = parsed.higgs;
+        fork.forks = parsed.forks;
         Ok(Box::new(fork))
     }
     fn structural_mutations(&self) -> Vec<(String, Box<dyn Theory>)> {
@@ -656,30 +795,12 @@ impl Theory for WilsonU1 {
             return Vec::new();
         };
         let mut out: Vec<(String, Box<dyn Theory>)> = Vec::new();
-        if !self.rectangle {
-            let mutated = apply_mutation(
-                &pkg,
-                &PackageMutation::AppendEquation(Self::rectangle_equation()),
-            );
+        for (label, equation) in self.forks.offers(false) {
+            let mutated = apply_mutation(&pkg, &PackageMutation::AppendEquation(equation.into()));
             if let Ok(parsed) = Self::from_package(&mutated) {
-                if parsed.rectangle {
-                    let mut fork = self.clone();
-                    fork.rectangle = true;
-                    out.push(("add-rectangle".into(), Box::new(fork)));
-                }
-            }
-        }
-        if !self.higgs {
-            let mutated = apply_mutation(
-                &pkg,
-                &PackageMutation::AppendEquation(Self::higgs_equation()),
-            );
-            if let Ok(parsed) = Self::from_package(&mutated) {
-                if parsed.higgs {
-                    let mut fork = self.clone();
-                    fork.higgs = true;
-                    out.push(("add-higgs".into(), Box::new(fork)));
-                }
+                let mut fork = self.clone();
+                fork.forks = parsed.forks;
+                out.push((label.into(), Box::new(fork)));
             }
         }
         out
@@ -725,8 +846,7 @@ pub struct WilsonSun {
     dimension: u8,
     beta: f64,
     sites_per_side: u32,
-    rectangle: bool,
-    higgs: bool,
+    forks: WilsonForks,
 }
 
 impl WilsonSun {
@@ -737,8 +857,7 @@ impl WilsonSun {
             dimension: 4,
             beta: 2.3,
             sites_per_side: 8,
-            rectangle: false,
-            higgs: false,
+            forks: WilsonForks::default(),
         }
     }
 
@@ -749,14 +868,13 @@ impl WilsonSun {
             dimension: 4,
             beta: 6.0,
             sites_per_side: 8,
-            rectangle: false,
-            higgs: false,
+            forks: WilsonForks::default(),
         }
     }
 
     /// IR package for this Wilson stencil. Knobs stay on the struct.
     pub fn package(&self) -> TheoryPackage {
-        wilson_package(self.id(), self.name(), self.rectangle, self.higgs)
+        wilson_package(self.id(), self.name(), self.forks)
     }
 
     /// Load a Wilson stencil from a package. Group rank comes from the
@@ -771,18 +889,8 @@ impl WilsonSun {
                 ))
             }
         };
-        let (rectangle, higgs) = parse_wilson_stencil(pkg)?;
-        base.rectangle = rectangle;
-        base.higgs = higgs;
+        base.forks = parse_wilson_stencil(pkg)?;
         Ok(base)
-    }
-
-    fn rectangle_equation() -> String {
-        RECTANGLE_EQ.to_string()
-    }
-
-    fn higgs_equation() -> String {
-        HIGGS_EQ.to_string()
     }
 }
 
@@ -913,37 +1021,47 @@ impl Theory for WilsonSun {
     }
     fn evaluate(&self, claim: &Claim) -> Verdict {
         match claim.id_str() {
-            STRONG_COUPLING_AREA_LAW => strong_coupling_verdict(self.beta, self.n as f64, claim),
+            STRONG_COUPLING_AREA_LAW => {
+                strong_coupling_verdict(self.beta, self.n as usize, self.dimension, claim)
+            }
             EXACT_AREA_LAW_2D => {
-                if self.rectangle {
+                if self.forks.rectangle {
                     Verdict::inapplicable(
                         claim,
                         "exact 2D factorization is the unimproved 1x1 Wilson action; a 2x1 rectangle term is a new encoding",
                     )
-                } else if self.higgs {
+                } else if self.forks.higgs {
                     Verdict::inapplicable(
                         claim,
                         "exact 2D factorization is pure Yang-Mills; a fundamental Higgs is a new encoding",
                     )
+                } else if !self.forks.is_pure_plaquette() {
+                    Verdict::inapplicable(
+                        claim,
+                        "exact plaquette factorization is the pure Wilson action; this package has extra terms",
+                    )
                 } else if self.dimension == 2 {
-                    let n = self.n as f64;
-                    let sigma = exact_2d_string_tension_sun(n, self.beta);
-                    if sigma > 0.0 {
-                        Verdict::holds(claim,
+                    let n = self.n as usize;
+                    let sigma = plaquette_ratio(n, self.beta).map(|u| -u.ln());
+                    match sigma {
+                        Some(sigma) if sigma > 0.0 => Verdict::holds(
+                            claim,
                             format!(
-                                "exact 2D string tension σ = (N²−1)/(2β) = {sigma:.4} > 0 at β = {}: SU({}) confines at all couplings",
+                                "exact 2D string tension σ = −ln u = {sigma:.4} > 0 at β = {}: SU({}) confines",
                                 self.beta, self.n
                             ),
                         )
                         .with_evidence([
+                            "u = ⟨Re Tr U⟩/N from the Weyl integral of the Wilson weight on one plaquette".to_string(),
                             format!(
-                                "2D Yang–Mills is exactly solvable; σ = (g²/2)·C₂(fund), C₂(fund) = {:.4}",
-                                su_casimir_fundamental(n)
+                                "continuum limit (N²−1)/(2β) = {:.4}; the lattice value approaches it as β → ∞",
+                                continuum_2d_string_tension_sun(n as f64, self.beta)
                             ),
-                            "unlike 4D, this needs no mass-gap conjecture — it is a theorem".to_string(),
-                        ])
-                    } else {
-                        Verdict::fails(claim, format!("σ = {sigma:.4} ≤ 0 at β = {}", self.beta))
+                        ]),
+                        _ => Verdict::undecidable(
+                            claim,
+                            "the character integral did not give a finite string tension",
+                        ),
                     }
                 } else {
                     Verdict::inapplicable(
@@ -952,12 +1070,9 @@ impl Theory for WilsonSun {
                     )
                 }
             }
-            GAUGE_INVARIANT => Verdict::holds(
-                claim,
-                "non-abelian plaquette action is gauge invariant by construction",
-            ),
+            GAUGE_INVARIANT => gauge_invariance_verdict(self.n as usize, self.forks, claim),
             GAUGE_LOCAL => {
-                if self.rectangle {
+                if self.forks.rectangle {
                     Verdict::fails(
                         claim,
                         "2x1 rectangle term: the action couples next-nearest links",
@@ -969,12 +1084,17 @@ impl Theory for WilsonSun {
                     )
                 }
             }
-            ASYMPTOTIC_FREEDOM => Verdict::holds(
-                claim,
-                "non-abelian SU(N) is asymptotically free (Gross–Wilczek–Politzer 1973)",
-            ),
+            ASYMPTOTIC_FREEDOM => {
+                asymptotic_freedom_verdict(self.n as usize, self.dimension, self.forks, claim)
+            }
             CONFINING => {
-                if self.higgs {
+                if self.forks.flavours {
+                    Verdict::fails(
+                        claim,
+                        "dynamical fundamental quarks break the string: static charges are screened",
+                    )
+                    .asserted()
+                } else if self.forks.higgs {
                     higgs_screening_fail(claim)
                 } else {
                     match self.dimension {
@@ -1005,8 +1125,7 @@ impl Theory for WilsonSun {
     fn reparse_package(&self, pkg: &TheoryPackage) -> Result<Box<dyn Theory>, String> {
         let parsed = Self::from_package(pkg)?;
         let mut fork = self.clone();
-        fork.rectangle = parsed.rectangle;
-        fork.higgs = parsed.higgs;
+        fork.forks = parsed.forks;
         Ok(Box::new(fork))
     }
     fn structural_mutations(&self) -> Vec<(String, Box<dyn Theory>)> {
@@ -1015,30 +1134,12 @@ impl Theory for WilsonSun {
             return Vec::new();
         };
         let mut out: Vec<(String, Box<dyn Theory>)> = Vec::new();
-        if !self.rectangle {
-            let mutated = apply_mutation(
-                &pkg,
-                &PackageMutation::AppendEquation(Self::rectangle_equation()),
-            );
+        for (label, equation) in self.forks.offers(true) {
+            let mutated = apply_mutation(&pkg, &PackageMutation::AppendEquation(equation.into()));
             if let Ok(parsed) = Self::from_package(&mutated) {
-                if parsed.rectangle {
-                    let mut fork = self.clone();
-                    fork.rectangle = true;
-                    out.push(("add-rectangle".into(), Box::new(fork)));
-                }
-            }
-        }
-        if !self.higgs {
-            let mutated = apply_mutation(
-                &pkg,
-                &PackageMutation::AppendEquation(Self::higgs_equation()),
-            );
-            if let Ok(parsed) = Self::from_package(&mutated) {
-                if parsed.higgs {
-                    let mut fork = self.clone();
-                    fork.higgs = true;
-                    out.push(("add-higgs".into(), Box::new(fork)));
-                }
+                let mut fork = self.clone();
+                fork.forks = parsed.forks;
+                out.push((label.into(), Box::new(fork)));
             }
         }
         out
@@ -1152,35 +1253,46 @@ mod tests {
 
     #[test]
     fn strong_coupling_area_law_is_computed_and_knob_sensitive() {
-        // U(1): σ = −ln(β/2) > 0 at β=1 (area law), fails once β > 2.
+        let at = |t: &mut dyn Theory, beta: f64| {
+            t.set("beta", KnobValue::Float(beta)).unwrap();
+            verdict(&*t, STRONG_COUPLING_AREA_LAW)
+        };
         let mut u1 = WilsonU1::default();
-        assert_eq!(verdict(&u1, STRONG_COUPLING_AREA_LAW), VerdictKind::Holds);
-        u1.set("beta", KnobValue::Float(3.0)).unwrap();
-        assert_eq!(verdict(&u1, STRONG_COUPLING_AREA_LAW), VerdictKind::Fails);
-
-        // SU(3): σ = −ln(β/18); holds at β=6, fails at very weak coupling.
+        assert_eq!(at(&mut u1, 0.5), VerdictKind::Holds);
+        assert_eq!(at(&mut u1, 1.0), VerdictKind::Undecidable);
+        assert_eq!(at(&mut u1, 1.5), VerdictKind::Fails);
+        // The lab's default couplings are near the continuum. The leading
+        // term says nothing about the string tension there.
         let mut qcd = WilsonSun::su3();
-        assert_eq!(verdict(&qcd, STRONG_COUPLING_AREA_LAW), VerdictKind::Holds);
-        qcd.set("beta", KnobValue::Float(100.0)).unwrap();
-        assert_eq!(verdict(&qcd, STRONG_COUPLING_AREA_LAW), VerdictKind::Fails);
+        assert_eq!(
+            verdict(&qcd, STRONG_COUPLING_AREA_LAW),
+            VerdictKind::Undecidable
+        );
+        assert_eq!(at(&mut qcd, 2.0), VerdictKind::Holds);
+        assert_eq!(at(&mut qcd, 100.0), VerdictKind::Undecidable);
     }
 
     #[test]
     fn su2_strong_coupling_area_law_is_knob_sensitive() {
-        // wilson-su2 is its own default-lab theory: σ = −ln(β/8) holds at
-        // β=2.3 and fails at very weak coupling, mirroring su3.
+        // wilson-su2 is its own default-lab theory: σ → −ln(β/4), not
+        // −ln(β/8), because the SU(2) doublet is pseudoreal.
         let mut w = WilsonSun::su2();
         assert_eq!(w.id(), "wilson-su2");
+        w.set("beta", KnobValue::Float(1.0)).unwrap();
         assert_eq!(verdict(&w, STRONG_COUPLING_AREA_LAW), VerdictKind::Holds);
         w.set("beta", KnobValue::Float(50.0)).unwrap();
-        assert_eq!(verdict(&w, STRONG_COUPLING_AREA_LAW), VerdictKind::Fails);
+        assert_eq!(
+            verdict(&w, STRONG_COUPLING_AREA_LAW),
+            VerdictKind::Undecidable
+        );
     }
 
     #[test]
     fn string_tension_matches_the_closed_form() {
         // −ln(β/2N²) for SU(3) at β=18 is exactly 0 (the strong-coupling radius).
-        assert!(super::strong_coupling_string_tension(18.0, 3.0).abs() < 1e-12);
-        assert!(super::strong_coupling_string_tension(2.0, 1.0).abs() < 1e-12);
+        assert!(super::strong_coupling_string_tension(18.0, 3).abs() < 1e-12);
+        assert!(super::strong_coupling_string_tension(4.0, 2).abs() < 1e-12);
+        assert!(super::strong_coupling_string_tension(2.0, 1).abs() < 1e-12);
     }
 
     #[test]
@@ -1276,7 +1388,7 @@ mod tests {
 
     #[test]
     fn two_d_sun_confines_at_all_couplings_exactly() {
-        // 2D SU(N) Yang–Mills: σ = (N²−1)/(2β) > 0 for every β (exact theorem).
+        // 2D SU(N): the one-plaquette integral gives σ = −ln u > 0 for every β.
         for mk in [WilsonSun::su2, WilsonSun::su3] {
             let mut w = mk();
             w.set("dimension", KnobValue::UInt(2)).unwrap();
@@ -1293,7 +1405,7 @@ mod tests {
         assert!((super::su_casimir_fundamental(2.0) - 0.75).abs() < 1e-12);
         assert!((super::su_casimir_fundamental(3.0) - 4.0 / 3.0).abs() < 1e-12);
         // σ for SU(3) at β=6 is (9−1)/(2·6) = 2/3.
-        assert!((super::exact_2d_string_tension_sun(3.0, 6.0) - 2.0 / 3.0).abs() < 1e-12);
+        assert!((super::continuum_2d_string_tension_sun(3.0, 6.0) - 2.0 / 3.0).abs() < 1e-12);
     }
 
     #[test]
@@ -1303,6 +1415,58 @@ mod tests {
             verdict(&WilsonSun::su3(), EXACT_AREA_LAW_2D),
             VerdictKind::Inapplicable
         );
+    }
+
+    #[test]
+    fn wrong_gauge_physics_flips_the_verdict() {
+        let fork = |t: &dyn Theory, label: &str| {
+            t.structural_mutations()
+                .into_iter()
+                .find(|(l, _)| l == label)
+                .unwrap_or_else(|| panic!("{} offers {label}", t.id()))
+                .1
+        };
+        for t in [WilsonSun::su2(), WilsonSun::su3()] {
+            assert_eq!(verdict(&t, GAUGE_INVARIANT), VerdictKind::Holds);
+            let massive = fork(&t, "add-link-mass");
+            assert_eq!(verdict(&*massive, GAUGE_INVARIANT), VerdictKind::Fails);
+            let quarks = fork(&t, "add-17-flavours");
+            assert_eq!(verdict(&*quarks, ASYMPTOTIC_FREEDOM), VerdictKind::Fails);
+            assert_eq!(verdict(&*quarks, GAUGE_INVARIANT), VerdictKind::Holds);
+        }
+        let u1 = WilsonU1::default();
+        let massive = fork(&u1, "add-link-mass");
+        assert_eq!(verdict(&*massive, GAUGE_INVARIANT), VerdictKind::Fails);
+        let mut three_d = WilsonSun::su3();
+        three_d.set("dimension", KnobValue::UInt(3)).unwrap();
+        assert_eq!(
+            verdict(&three_d, ASYMPTOTIC_FREEDOM),
+            VerdictKind::Inapplicable
+        );
+    }
+
+    #[test]
+    fn the_area_law_never_holds_where_u1_is_deconfined() {
+        let mut w = WilsonU1::default();
+        for i in 1..60 {
+            w.set("beta", KnobValue::Float(0.05 * f64::from(i)))
+                .unwrap();
+            if verdict(&w, CONFINING) == VerdictKind::Fails {
+                assert_ne!(verdict(&w, STRONG_COUPLING_AREA_LAW), VerdictKind::Holds);
+            }
+        }
+    }
+
+    #[test]
+    fn exact_2d_tension_approaches_the_continuum_only_at_large_beta() {
+        for n in [2_usize, 3] {
+            let rel = |beta: f64| {
+                let lattice = -super::plaquette_ratio(n, beta).unwrap().ln();
+                lattice / super::continuum_2d_string_tension_sun(n as f64, beta) - 1.0
+            };
+            assert!(rel(100.0).abs() < 0.03, "N = {n}: {}", rel(100.0));
+            assert!(rel(0.5).abs() > 0.1, "N = {n}: {}", rel(0.5));
+        }
     }
 
     #[test]
@@ -1357,19 +1521,19 @@ mod tests {
         );
         let mutated = apply_mutation(
             &pkg,
-            &PackageMutation::AppendEquation(WilsonU1::rectangle_equation()),
+            &PackageMutation::AppendEquation(RECTANGLE_EQ.to_string()),
         );
         let parsed = WilsonU1::from_package(&mutated).unwrap();
-        assert!(parsed.rectangle);
+        assert!(parsed.forks.rectangle);
         let mut fork = w.clone();
-        fork.rectangle = true;
+        fork.forks.rectangle = true;
         assert_eq!(verdict(&fork, GAUGE_LOCAL), VerdictKind::Fails);
         assert_eq!(verdict(&w, GAUGE_LOCAL), VerdictKind::Holds);
         assert_eq!(verdict(&fork, GAUGE_INVARIANT), VerdictKind::Holds);
         let mut two_d = w.clone();
         two_d.set("dimension", KnobValue::UInt(2)).unwrap();
         assert_eq!(verdict(&two_d, EXACT_AREA_LAW_2D), VerdictKind::Holds);
-        two_d.rectangle = true;
+        two_d.forks.rectangle = true;
         assert_eq!(
             verdict(&two_d, EXACT_AREA_LAW_2D),
             VerdictKind::Inapplicable
@@ -1436,19 +1600,19 @@ mod tests {
             );
             let mutated = apply_mutation(
                 &pkg,
-                &PackageMutation::AppendEquation(WilsonSun::rectangle_equation()),
+                &PackageMutation::AppendEquation(RECTANGLE_EQ.to_string()),
             );
             let parsed = WilsonSun::from_package(&mutated).unwrap();
-            assert!(parsed.rectangle);
+            assert!(parsed.forks.rectangle);
             let mut fork = w.clone();
-            fork.rectangle = true;
+            fork.forks.rectangle = true;
             assert_eq!(verdict(&fork, GAUGE_LOCAL), VerdictKind::Fails);
             assert_eq!(verdict(&w, GAUGE_LOCAL), VerdictKind::Holds);
             assert_eq!(verdict(&fork, GAUGE_INVARIANT), VerdictKind::Holds);
             let mut two_d = w.clone();
             two_d.set("dimension", KnobValue::UInt(2)).unwrap();
             assert_eq!(verdict(&two_d, EXACT_AREA_LAW_2D), VerdictKind::Holds);
-            two_d.rectangle = true;
+            two_d.forks.rectangle = true;
             assert_eq!(
                 verdict(&two_d, EXACT_AREA_LAW_2D),
                 VerdictKind::Inapplicable
@@ -1527,21 +1691,20 @@ mod tests {
             "live package must stay 1x1 plaquette"
         );
         assert_eq!(pkg.equations[0], PLAQUETTE_EQ);
-        let mutated = apply_mutation(
-            &pkg,
-            &PackageMutation::AppendEquation(WilsonU1::higgs_equation()),
-        );
+        let mutated = apply_mutation(&pkg, &PackageMutation::AppendEquation(HIGGS_EQ.to_string()));
         let parsed = WilsonU1::from_package(&mutated).unwrap();
-        assert!(parsed.higgs);
-        assert!(!parsed.rectangle);
+        assert!(parsed.forks.higgs);
+        assert!(!parsed.forks.rectangle);
         let mut fork = w.clone();
-        fork.higgs = true;
+        fork.forks.higgs = true;
         assert_eq!(verdict(&fork, CONFINING), VerdictKind::Fails);
         assert_eq!(verdict(&w, CONFINING), VerdictKind::Holds);
         assert_eq!(verdict(&fork, GAUGE_LOCAL), VerdictKind::Holds);
         assert_eq!(verdict(&fork, GAUGE_INVARIANT), VerdictKind::Holds);
+        let mut strong_higgs = fork.clone();
+        strong_higgs.set("beta", KnobValue::Float(0.5)).unwrap();
         assert_eq!(
-            verdict(&fork, STRONG_COUPLING_AREA_LAW),
+            verdict(&strong_higgs, STRONG_COUPLING_AREA_LAW),
             VerdictKind::Holds,
             "Higgs screening is not the gauge-action strong-coupling expansion"
         );
@@ -1572,7 +1735,7 @@ mod tests {
         let mut two_d = WilsonU1::default();
         two_d.set("dimension", KnobValue::UInt(2)).unwrap();
         assert_eq!(verdict(&two_d, EXACT_AREA_LAW_2D), VerdictKind::Holds);
-        two_d.higgs = true;
+        two_d.forks.higgs = true;
         assert_eq!(
             verdict(&two_d, EXACT_AREA_LAW_2D),
             VerdictKind::Inapplicable
@@ -1638,15 +1801,13 @@ mod tests {
             let src = render_package(&w.package());
             let pkg = parse_package(&src).unwrap();
             assert_eq!(pkg.equations.len(), 1);
-            let mutated = apply_mutation(
-                &pkg,
-                &PackageMutation::AppendEquation(WilsonSun::higgs_equation()),
-            );
+            let mutated =
+                apply_mutation(&pkg, &PackageMutation::AppendEquation(HIGGS_EQ.to_string()));
             let parsed = WilsonSun::from_package(&mutated).unwrap();
-            assert!(parsed.higgs);
-            assert!(!parsed.rectangle);
+            assert!(parsed.forks.higgs);
+            assert!(!parsed.forks.rectangle);
             let mut fork = w.clone();
-            fork.higgs = true;
+            fork.forks.higgs = true;
             assert_eq!(verdict(&fork, CONFINING), VerdictKind::Fails);
             assert_eq!(verdict(&w, CONFINING), VerdictKind::Holds);
             assert_eq!(verdict(&fork, GAUGE_LOCAL), VerdictKind::Holds);

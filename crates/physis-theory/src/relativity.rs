@@ -9,6 +9,8 @@
 //! while uniqueness also fails. That is not the `dim` knob and not a
 //! silent Newton install. `dim` / `cosmological_constant` stay knobs.
 
+use std::f64::consts::PI;
+
 use physis_core::assumption::DomainOfValidity;
 use physis_core::claim::{Claim, ClaimClass, Verdict};
 use physis_core::error::CoreError;
@@ -16,6 +18,9 @@ use physis_core::id::LayerId;
 use physis_core::knob::{KnobDomain, KnobSpec, KnobValue, Knobbed};
 use physis_core::ParameterOrigin;
 use physis_ir::{apply_mutation, parse_package, render_package, PackageMutation, TheoryPackage};
+use physis_model::constants::{
+    mercury_eccentricity, mercury_orbits_per_century, mercury_semi_major, planck_length,
+};
 use physis_model::{GaugeGroup, Manifold, Signature, Spectrum, Topology, World};
 use physis_proof::catalog::{first_bianchi, lookup};
 
@@ -23,9 +28,9 @@ use crate::claims;
 use crate::framework::Theory;
 use crate::gravity::{
     eval_solar, mercury_analytic_arcsec_per_century, mercury_arcsec_per_century,
-    schwarzschild_bianchi, schwarzschild_reciprocal, solar_claims, solar_deflection_arcsec, Chart,
-    EDDINGTON, EDDINGTON_ARCSEC, EXTERIOR_R_MAX_M, HORIZON_R_M, MERCURY_ARCSEC_PER_CENTURY,
-    MERCURY_PERIHELION, NEWTON_HALF,
+    schwarzschild_bianchi, schwarzschild_reciprocal, solar_claims, solar_deflection_arcsec,
+    solar_m, Chart, ARCSEC_PER_RAD, EDDINGTON, EDDINGTON_ARCSEC, EXTERIOR_R_MAX_M, HORIZON_R_M,
+    MERCURY_ARCSEC_PER_CENTURY, MERCURY_BAND_ARCSEC, MERCURY_PERIHELION, NEWTON_HALF,
 };
 
 /// Einstein–Hilbert action on the live GR package.
@@ -40,7 +45,7 @@ const QUADRATIC_XI: f64 = 1.0;
 /// Brans–Dicke ω used as residual evidence. ω → ∞ recovers GR
 /// solar tests and the uniqueness cell still fails.
 const BRANS_DICKE_OMEGA: f64 = 1.0;
-/// The cosmological constant is small in Planck units, so the Λ = 0
+/// The cosmological constant is negligible in the solar system, so the Λ = 0
 /// Schwarzschild background behind the solar-system cells applies.
 pub const LAMBDA_SMALL: &str = "gr.cosmological-constant-small";
 /// On the Schwarzschild exterior domain, `g_tt·g_rr = −1` in Schwarzschild
@@ -53,11 +58,22 @@ pub const SCHWARZSCHILD_RECIPROCAL: &str = "gr.schwarzschild-reciprocal";
 /// the EF horizon.
 pub const FIRST_BIANCHI: &str = "gr.first-bianchi";
 
-/// Order-of-magnitude ceiling for [`LAMBDA_SMALL`]: |Λ| at or below this
-/// (in Planck units) counts as a flat background at the knob's own
-/// resolution. The observed Λℓ_P² ~ 10⁻¹²² is far below it; Λ = ±1 puts
-/// the de Sitter radius at a few Planck lengths.
-const LAMBDA_SMALL_MAX: f64 = 1e-2;
+/// Extra perihelion advance of Mercury from Λ, in arcseconds per century:
+/// `π Λ a³ √(1−e²) / (GM/c²)` per orbit, with `lambda_planck` in units of
+/// `1/ℓ_P²`.
+fn lambda_perihelion_arcsec_per_century(lambda_planck: f64) -> f64 {
+    let lambda = lambda_planck / planck_length().value().powi(2);
+    let a = mercury_semi_major().value();
+    let e = mercury_eccentricity().value();
+    let per_orbit = PI * lambda * a.powi(3) * (1.0 - e * e).sqrt() / solar_m().value();
+    per_orbit * mercury_orbits_per_century() * ARCSEC_PER_RAD
+}
+
+/// The Λ = 0 background is good enough while Λ moves Mercury by less than the
+/// band its own claim is judged on.
+fn lambda_negligible(lambda_planck: f64) -> bool {
+    lambda_perihelion_arcsec_per_century(lambda_planck).abs() <= MERCURY_BAND_ARCSEC
+}
 
 fn parse_gr_action(pkg: &TheoryPackage) -> Result<(bool, bool), String> {
     let mut eh = false;
@@ -131,7 +147,7 @@ fn eval_solar_brans_dicke(dim: u8, claim: &Claim) -> Verdict {
             let gr = mercury_arcsec_per_century(true);
             let extra = gr * peri;
             let analytic = mercury_analytic_arcsec_per_century();
-            if (extra - MERCURY_ARCSEC_PER_CENTURY).abs() < 1.5 {
+            if (extra - MERCURY_ARCSEC_PER_CENTURY).abs() < MERCURY_BAND_ARCSEC {
                 Verdict::holds(claim, "Brans-Dicke PPN still matches 43″ per century")
                     .with_evidence([format!(
                         "Δω = {extra:.2}\" / century (GR {gr:.2}\" × (2+2γ−β)/3 = {peri:.4})"
@@ -161,7 +177,7 @@ const SPECS: &[KnobSpec] = &[
     KnobSpec {
         name: "cosmological_constant",
         layer: LayerId::Spacetime,
-        doc: "Λ in Planck units (order-of-magnitude knob, not a precision cosmology fit). |Λ| above 1e-2 fails gr.cosmological-constant-small.",
+        doc: "Λ in Planck units (order-of-magnitude knob, not a precision cosmology fit). Above about 1e-107 it moves Mercury's perihelion by more than 1.5″ per century and gr.cosmological-constant-small fails; the observed value is about 3e-122.",
         origin: ParameterOrigin::Chosen,
         domain: KnobDomain::Float {
             min: -1.0,
@@ -467,7 +483,7 @@ impl Theory for GeneralRelativity {
             )),
             claims::c(
                 LAMBDA_SMALL,
-                "The cosmological constant is small in Planck units (|Λ| ≤ 0.01), so the Λ = 0 Schwarzschild background behind the solar-system cells applies.",
+                "The cosmological constant is small enough for the Λ = 0 Schwarzschild background behind the solar-system cells: it moves Mercury's perihelion by at most 1.5″ per century.",
                 LayerId::Spacetime,
                 ClaimClass::ModelInternal,
             ),
@@ -490,7 +506,7 @@ impl Theory for GeneralRelativity {
         match claim.id_str() {
             claims::SPACETIME_STRUCTURE => {
                 if self.build_world().spacetime.structurally_ok() {
-                    Verdict::holds(claim, "Lorentzian, consistent dim")
+                    Verdict::holds(claim, "Lorentzian, consistent dim").asserted()
                 } else {
                     Verdict::fails(claim, "inconsistent manifold numbers")
                 }
@@ -510,12 +526,13 @@ impl Theory for GeneralRelativity {
                 }
             }
             claims::FERMIONS | claims::SM_GAUGE => {
-                Verdict::fails(claim, "GR has no Standard Model matter content")
+                Verdict::fails(claim, "GR has no Standard Model matter content").asserted()
             }
             claims::UV_COMPLETION => Verdict::fails(
                 claim,
                 "perturbative quantum GR is not renormalizable; not a UV completion",
-            ),
+            )
+            .asserted(),
             claims::UNIQUE_VACUUM => {
                 if self.r_squared {
                     let xi = QUADRATIC_XI;
@@ -545,27 +562,27 @@ impl Theory for GeneralRelativity {
             }
             LAMBDA_SMALL => {
                 let lambda = self.cosmological_constant;
-                if lambda.abs() <= LAMBDA_SMALL_MAX {
+                let shift = lambda_perihelion_arcsec_per_century(lambda);
+                let evidence = [format!(
+                    "Λ = {lambda} (Planck units) adds {shift:.3e}″ per century to Mercury's perihelion (band {MERCURY_BAND_ARCSEC}″)"
+                )];
+                if lambda_negligible(lambda) {
                     Verdict::holds(
                         claim,
-                        "Λ is small in Planck units; the Λ = 0 solar background applies",
+                        "Λ is negligible in the solar system; the Λ = 0 background applies",
                     )
-                    .with_evidence([format!(
-                        "Λ = {lambda} (Planck units); |Λ| ≤ {LAMBDA_SMALL_MAX} keeps the Schwarzschild solar cells self-consistent"
-                    )])
                 } else {
-                    Verdict::fails(
-                        claim,
-                        "Planck-scale Λ curves even the solar-system background",
-                    )
-                    .with_evidence([format!(
-                        "Λ = {lambda} (Planck units); |Λ| > {LAMBDA_SMALL_MAX}: de Sitter radius √(3/|Λ|) ≈ {:.2} ℓ_P, not a Λ = 0 background",
-                        (3.0 / lambda.abs()).sqrt()
-                    )])
+                    Verdict::fails(claim, "Λ is too large for a Λ = 0 solar-system background")
                 }
+                .with_evidence(evidence)
             }
             NEWTON_HALF | EDDINGTON | MERCURY_PERIHELION => {
-                if self.brans_dicke {
+                if !lambda_negligible(self.cosmological_constant) {
+                    Verdict::inapplicable(
+                        claim,
+                        "the solar integrals assume Λ = 0, and this Λ is not negligible (see gr.cosmological-constant-small)",
+                    )
+                } else if self.brans_dicke {
                     eval_solar_brans_dicke(self.dim, claim)
                 } else {
                     eval_solar(true, self.dim, claim)
@@ -593,7 +610,15 @@ impl Theory for GeneralRelativity {
                         ),
                         Some(check) => match self.chart {
                             Chart::Schwarzschild => {
-                                if check.max_dev <= 1e-12 {
+                                if check.mass_dev > 1e-12 {
+                                    Verdict::fails(
+                                        claim,
+                                        format!(
+                                            "the encoded metric is not Schwarzschild: r(1 − f)/2 differs from M by up to {:.1e}",
+                                            check.mass_dev
+                                        ),
+                                    )
+                                } else if check.max_dev <= 1e-12 {
                                     Verdict::holds(
                                         claim,
                                         "g_tt·g_rr = −1 on the exterior domain",
@@ -605,6 +630,10 @@ impl Theory for GeneralRelativity {
                                             EXTERIOR_R_MAX_M,
                                             check.n_samples,
                                             check.max_dev
+                                        ),
+                                        format!(
+                                            "the product is −1 for any f; r(1 − f)/2 = M to {:.1e} is what makes this Schwarzschild",
+                                            check.mass_dev
                                         ),
                                         "checked chart encoding, not an Einstein-equation proof"
                                             .to_string(),
@@ -667,7 +696,16 @@ impl Theory for GeneralRelativity {
                             ),
                         ),
                         Some(check) => {
-                            if check.max_residual <= 1e-9 {
+                            if !check.is_schwarzschild() {
+                                Verdict::undecidable(
+                                    claim,
+                                    "the computed curvature is not resolved as Schwarzschild's, so the identity was not tested on it",
+                                )
+                                .with_evidence([format!(
+                                    "max |Ricci|/|Riemann| = {:.1e}, Kretschmann rel dev from 48/r⁶ = {:.1e}, enclosed-mass dev = {:.1e}",
+                                    check.ricci_rel, check.kretschmann_rel_dev, check.mass_dev
+                                )])
+                            } else if check.max_residual <= 1e-9 {
                                 Verdict::holds(
                                     claim,
                                     "computed Riemann satisfies R^ρ_[σμν] = 0 on the domain",
@@ -681,8 +719,8 @@ impl Theory for GeneralRelativity {
                                         self.chart.name()
                                     ),
                                     format!(
-                                        "Kretschmann anchor: max rel dev {:.1e} from 48/r⁶",
-                                        check.kretschmann_rel_dev
+                                        "the identity holds for any metric; this one is Schwarzschild: |Ricci|/|Riemann| ≤ {:.1e}, Kretschmann anchor max rel dev {:.1e} from 48/r⁶",
+                                        check.ricci_rel, check.kretschmann_rel_dev
                                     ),
                                 ])
                             } else {
@@ -1339,14 +1377,20 @@ mod tests {
         assert_eq!(verdict(&ads, LAMBDA_SMALL), VerdictKind::Fails);
         let mut small = GeneralRelativity::default();
         small
-            .set("cosmological_constant", KnobValue::Float(1e-3))
+            .set("cosmological_constant", KnobValue::Float(2.9e-122))
             .unwrap();
         assert_eq!(verdict(&small, LAMBDA_SMALL), VerdictKind::Holds);
         large
             .set("cosmological_constant", KnobValue::Float(0.0))
             .unwrap();
         assert_eq!(verdict(&large, LAMBDA_SMALL), VerdictKind::Holds);
-        // The new claim is the only Λ reader: nothing else moves with the knob.
+        // 0.001 in Planck units is a de Sitter radius of 55 Planck lengths.
+        let mut tiny_universe = GeneralRelativity::default();
+        tiny_universe
+            .set("cosmological_constant", KnobValue::Float(1e-3))
+            .unwrap();
+        assert_eq!(verdict(&tiny_universe, LAMBDA_SMALL), VerdictKind::Fails);
+        // The solar cells assume Λ = 0, so they stop applying with it.
         let mut planck_scale = GeneralRelativity::default();
         planck_scale
             .set("cosmological_constant", KnobValue::Float(1.0))
@@ -1359,7 +1403,10 @@ mod tests {
             .filter(|((_, vb), (_, va))| vb.kind != va.kind)
             .map(|((c, _), _)| c.id_str())
             .collect();
-        assert_eq!(moved, vec![LAMBDA_SMALL]);
+        assert_eq!(
+            moved,
+            vec![LAMBDA_SMALL, NEWTON_HALF, EDDINGTON, MERCURY_PERIHELION]
+        );
         // The failure evidence names the knob value and the de Sitter scale.
         let cell = planck_scale
             .claims()

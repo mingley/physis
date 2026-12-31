@@ -395,7 +395,7 @@ impl Theory for IdealGas {
             }
             SECOND_LAW => {
                 let ds = self.entropy_change_over_k();
-                if self.volume_ratio >= 1.0 {
+                if ds >= 0.0 {
                     Verdict::holds(claim, "ΔS = N k ln(V_f/V_i) ≥ 0 for a free expansion")
                         .with_evidence([format!("ΔS/k = {ds:.3e}")])
                 } else {

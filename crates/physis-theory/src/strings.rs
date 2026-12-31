@@ -30,7 +30,9 @@ use physis_core::Scale;
 use physis_ir::{apply_mutation, parse_package, render_package, PackageMutation, TheoryPackage};
 use physis_model::constants::planck_length;
 use physis_model::{GaugeGroup, Manifold, Signature, Spectrum, Topology, World};
+use physis_numeric::Ratio;
 
+use crate::anomaly12::{green_schwarz_gauge_dimension, ChiralContent};
 use crate::claims;
 use crate::framework::Theory;
 
@@ -961,15 +963,42 @@ impl Theory for StringTheory {
                     "non-chiral 26D string: gauge/gravitational anomalies are not the \
                      obstruction here (the tachyon is)",
                 ),
-                StringKind::TypeIIA | StringKind::TypeIIB => Verdict::holds(
-                    claim,
-                    "Type II 10D spectrum is anomaly-free (no chiral gauge anomaly to cancel)",
-                ),
+                StringKind::TypeIIA | StringKind::TypeIIB => {
+                    let (content, why) = if self.kind == StringKind::TypeIIB {
+                        (
+                            ChiralContent::type_iib(),
+                            "IIB gravitational anomaly cancels between gravitini, dilatini and the self-dual four-form",
+                        )
+                    } else {
+                        (
+                            ChiralContent::type_iia(),
+                            "IIA is non-chiral: every chiral field comes with its mirror",
+                        )
+                    };
+                    let anomaly = content.anomaly();
+                    let evidence = format!(
+                        "exact I₁₂ at three independent curvatures = {}, {}, {}",
+                        anomaly[0], anomaly[1], anomaly[2]
+                    );
+                    if self.total_dim != 10 {
+                        Verdict::undecidable(
+                            claim,
+                            "the twelve-form anomaly is a 10D statement; off the critical \
+                             dimension this encoding does not assert it",
+                        )
+                    } else if anomaly.iter().all(|r| r.is_zero()) {
+                        Verdict::holds(claim, why).with_evidence([evidence])
+                    } else {
+                        Verdict::fails(claim, "the 10D gravitational anomaly does not cancel")
+                            .with_evidence([evidence])
+                    }
+                }
                 StringKind::MTheory => Verdict::holds(
                     claim,
                     "11D supergravity is anomaly-free; boundary E₈ factors are the \
                      Hořava–Witten mechanism",
-                ),
+                )
+                .asserted(),
                 StringKind::TypeI | StringKind::HeteroticSO32 | StringKind::HeteroticE8xE8 => {
                     if self.total_dim != 10 {
                         Verdict::undecidable(
@@ -977,13 +1006,20 @@ impl Theory for StringTheory {
                             "Green–Schwarz cancellation is a 10D statement; off the critical \
                              dimension this encoding does not assert it",
                         )
-                    } else if w.gauge.gs_anomaly_free_10d() {
+                    } else if w.gauge.gs_anomaly_free_10d()
+                        && w.gauge.dimension().map(|d| Ratio::int(d as i128))
+                            == Some(green_schwarz_gauge_dimension())
+                    {
                         Verdict::holds(
                             claim,
                             format!("{} anomalies cancel via Green–Schwarz", w.gauge.name()),
                         )
                         .with_evidence([
-                            "dimension-496 GS solution (SO(32) or E₈×E₈); encoded, not \
+                            format!(
+                                "the irreducible tr R⁶ anomaly requires {} gaugini (computed); the group has that many",
+                                green_schwarz_gauge_dimension()
+                            ),
+                            "that SO(32) and E₈×E₈ also factorize the gauge part is encoded, not \
                              re-derived from the anomaly polynomial"
                                 .to_string(),
                         ])
@@ -1132,9 +1168,9 @@ impl Theory for StringTheory {
             }
             claims::GRAVITY => {
                 if w.has_gravity {
-                    Verdict::holds(claim, "closed-string / 11D graviton in the spectrum")
+                    Verdict::holds(claim, "closed-string / 11D graviton in the spectrum").asserted()
                 } else {
-                    Verdict::fails(claim, "no graviton in projection")
+                    Verdict::fails(claim, "no graviton in projection").asserted()
                 }
             }
             claims::UNIQUE_VACUUM => {

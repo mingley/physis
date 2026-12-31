@@ -503,10 +503,14 @@ fn eval_sky_finite(sky: &OlbersSky, claim: &Claim) -> Verdict {
     if sky.is_unbounded_static() && sky.tired {
         let r = sky.hubble_length();
         let ratio = sky.flux_to(r * 2.0).value() / sky.flux_to(r).value();
-        Verdict::holds(
-            claim,
-            "tired light caps the improper integral; F is not proportional to R",
-        )
+        if ratio < 1.9 {
+            Verdict::holds(
+                claim,
+                "tired light caps the improper integral; F is not proportional to R",
+            )
+        } else {
+            Verdict::fails(claim, "tired-light flux still grows like R")
+        }
         .with_evidence([format!(
             "F(2 c/H)/F(c/H) = {ratio:.3} (static Euclidean is 2; covering still diverges)"
         )])
@@ -515,10 +519,14 @@ fn eval_sky_finite(sky: &OlbersSky, claim: &Claim) -> Verdict {
         // Independent of the current cutoff (a large cutoff can still look finite).
         let r = sky.age_horizon();
         let ratio = sky.flux_to(r * 2.0).value() / sky.flux_to(r).value();
-        Verdict::fails(
-            claim,
-            "static Euclidean flux grows without bound: F(2R)/F(R) = 2",
-        )
+        if (ratio - 2.0).abs() < 1e-3 {
+            Verdict::fails(
+                claim,
+                "static Euclidean flux grows without bound: F(2R)/F(R) = 2",
+            )
+        } else {
+            Verdict::undecidable(claim, "sampled static flux does not double with R")
+        }
         .with_evidence([format!(
             "F(2R)/F(R) = {ratio:.3} at R = c t (Olbers catastrophe; independent of cutoff)"
         )])

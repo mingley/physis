@@ -10,5 +10,9 @@ description = "Adversarial encoding corpus. CI succeeds only if Physis catches t
 
 [dependencies]
 physis-core.workspace = true
+physis-theory.workspace = true
 physis-proof.workspace = true
 physis-verifier.workspace = true
+
+[dev-dependencies]
+physis-model.workspace = true

@@ -126,39 +126,183 @@ fn plane_wave_faraday_residual(j_m: f64) -> f64 {
     max
 }
 
-/// Mixed second partial ∂²f/∂x_a∂x_b via the 4-point central stencil.
-fn mixed_partial(f: &dyn Fn(f64, f64, f64) -> f64, a: usize, b: usize, p: [f64; 3], h: f64) -> f64 {
-    let shift = |sa: f64, sb: f64| {
-        let mut q = p;
-        q[a] += sa * h;
-        q[b] += sb * h;
-        f(q[0], q[1], q[2])
-    };
-    (shift(1.0, 1.0) - shift(1.0, -1.0) - shift(-1.0, 1.0) + shift(-1.0, -1.0)) / (4.0 * h * h)
+/// Scalar field on spacetime, `f([t, x, y, z])`.
+type Field<'a> = dyn Fn([f64; 4]) -> f64 + 'a;
+
+/// Central difference along one axis. Differences along different axes commute
+/// exactly, so `div curl = 0` holds on the grid up to rounding.
+fn partial(f: &Field, axis: usize, p: [f64; 4]) -> f64 {
+    const H: f64 = 1e-2;
+    let mut up = p;
+    let mut down = p;
+    up[axis] += H;
+    down[axis] -= H;
+    (f(up) - f(down)) / (2.0 * H)
 }
 
-/// Max residual of `∇·(∇×A) = 0` for a smooth test field, by finite differences.
+/// Largest `|∂ρ/∂t + ∇·J|` when the encoded field equations *define* the
+/// charge and current of a generic trial potential:
+/// `ρ = ∇·E + m²φ` and `J = ∇×B − d ∂E/∂t + m²A`.
 ///
-/// This vector-calculus identity is the mechanism behind local charge
-/// conservation: `∂ρ/∂t + ∇·J = 0` follows because the divergence of a curl
-/// vanishes (apply ∇· to the Ampère–Maxwell law).
-fn div_curl_residual() -> f64 {
-    let h = 1e-3;
-    let ax = |x: f64, y: f64, _z: f64| x.sin() * y.cos();
-    let ay = |_x: f64, y: f64, z: f64| y.sin() * z.cos();
-    let az = |x: f64, _y: f64, z: f64| z.sin() * x.cos();
+/// `d = 1` is Maxwell's displacement current and `d = 0` is the pre-1861 law.
+/// The trial potential does not satisfy the Lorenz condition, so with `m² ≠ 0`
+/// the residual is `m²(∂φ/∂t + ∇·A) ≠ 0`.
+fn continuity_residual(m2: f64, displacement: f64) -> f64 {
+    let phi = |p: [f64; 4]| (0.7 * p[0]).cos() * p[1].sin() * (0.5 * p[2]).cos();
+    let a = |i: usize, p: [f64; 4]| match i {
+        1 => (1.1 * p[0]).sin() * p[1].cos() * p[2].sin(),
+        2 => (0.9 * p[0]).cos() * p[2].cos() * p[3].sin(),
+        _ => (1.3 * p[0]).sin() * p[3].cos() * p[1].sin(),
+    };
+    // E = −∇φ − ∂A/∂t, B = ∇×A.
+    let e = |i: usize, p: [f64; 4]| -partial(&phi, i, p) - partial(&|q| a(i, q), 0, p);
+    let b = |i: usize, p: [f64; 4]| {
+        let (j, k) = (i % 3 + 1, (i + 1) % 3 + 1);
+        partial(&|q| a(k, q), j, p) - partial(&|q| a(j, q), k, p)
+    };
+    let rho = |p: [f64; 4]| (1..4).map(|i| partial(&|q| e(i, q), i, p)).sum::<f64>() + m2 * phi(p);
+    let current = |i: usize, p: [f64; 4]| {
+        let (j, k) = (i % 3 + 1, (i + 1) % 3 + 1);
+        partial(&|q| b(k, q), j, p)
+            - partial(&|q| b(j, q), k, p)
+            - displacement * partial(&|q| e(i, q), 0, p)
+            + m2 * a(i, p)
+    };
+    [
+        [0.3, 0.5, 1.0, 1.5],
+        [1.1, 1.2, -0.7, 0.3],
+        [-0.4, 2.0, 0.4, -1.1],
+    ]
+    .into_iter()
+    .map(|p| {
+        let divergence: f64 = (1..4).map(|i| partial(&|q| current(i, q), i, p)).sum();
+        (partial(&rho, 0, p) + divergence).abs()
+    })
+    .fold(0.0, f64::max)
+}
+
+/// Linear isotropic response `D = d_e E + d_b B`, `H = h_b B + h_e E`, in units
+/// with `ε₀ = μ₀ = c = 1`.
+#[derive(Clone, Copy, Debug)]
+struct Response {
+    d_e: f64,
+    d_b: f64,
+    h_b: f64,
+    h_e: f64,
+}
+
+impl Response {
+    /// Tellegen: `D = εE + ξH`, `B = ξE + μH`. Pasteur: `D = εE − iκH`,
+    /// `B = iκE + μH`. Both are solved for `D` and `H`. The Pasteur cross terms
+    /// carry a factor `i`, which is dropped: `E` and `B` contribute to the
+    /// boost residual separately, so a phase cannot hide a mismatch.
+    fn new(epsilon_r: f64, mu_r: f64, tellegen: bool, chiral: bool) -> Self {
+        let xi = if tellegen { TELLEGEN_XI } else { 0.0 };
+        let kappa = if chiral { CHIRAL_KAPPA } else { 0.0 };
+        Self {
+            d_e: epsilon_r - (xi * xi + kappa * kappa) / mu_r,
+            d_b: (xi - kappa) / mu_r,
+            h_b: 1.0 / mu_r,
+            h_e: -(xi + kappa) / mu_r,
+        }
+    }
+
+    fn apply(self, e: [f64; 3], b: [f64; 3]) -> ([f64; 3], [f64; 3]) {
+        let mix = |x: f64, u: [f64; 3], y: f64, v: [f64; 3]| [0, 1, 2].map(|i| x * u[i] + y * v[i]);
+        (mix(self.d_e, e, self.d_b, b), mix(self.h_b, b, self.h_e, e))
+    }
+}
+
+/// Boost `(E, B)` along x with speed β. `(D, H)` transforms the same way,
+/// because both pairs are antisymmetric tensors.
+fn boost_fields(e: [f64; 3], b: [f64; 3], beta: f64) -> ([f64; 3], [f64; 3]) {
+    let g = 1.0 / (1.0 - beta * beta).sqrt();
+    (
+        [e[0], g * (e[1] - beta * b[2]), g * (e[2] + beta * b[1])],
+        [b[0], g * (b[1] + beta * e[2]), g * (b[2] - beta * e[1])],
+    )
+}
+
+/// Does the constitutive law keep its form under a boost? Compare the boosted
+/// `(D, H)` with the law applied to the boosted `(E, B)`. Maxwell's equations
+/// themselves are covariant for any `(D, H)`, so the constitutive law is the
+/// only place where a rest frame can enter.
+fn boost_residual(response: Response, beta: f64) -> f64 {
     let mut max = 0.0_f64;
-    for &p in &[[0.5, 1.0, 1.5], [1.2, -0.7, 0.3], [2.0, 0.4, -1.1]] {
-        // ∇·(∇×A) = ∂x(∂yAz − ∂zAy) + ∂y(∂zAx − ∂xAz) + ∂z(∂xAy − ∂yAx).
-        let d = mixed_partial(&az, 0, 1, p, h) - mixed_partial(&ay, 0, 2, p, h)
-            + mixed_partial(&ax, 1, 2, p, h)
-            - mixed_partial(&az, 1, 0, p, h)
-            + mixed_partial(&ay, 2, 0, p, h)
-            - mixed_partial(&ax, 2, 1, p, h);
-        max = max.max(d.abs());
+    for (e, b) in [
+        ([1.0, 0.0, 0.0], [0.0, 1.0, 0.0]),
+        ([0.3, -0.8, 0.5], [0.9, 0.2, -0.4]),
+        ([0.0, 0.0, 1.0], [0.0, 0.0, 0.0]),
+        ([0.0, 0.0, 0.0], [0.0, 0.7, 0.7]),
+    ] {
+        let (d, h) = response.apply(e, b);
+        let (d_boosted, h_boosted) = boost_fields(d, h, beta);
+        let (e2, b2) = boost_fields(e, b, beta);
+        let (d_law, h_law) = response.apply(e2, b2);
+        for i in 0..3 {
+            max = max
+                .max((d_boosted[i] - d_law[i]).abs())
+                .max((h_boosted[i] - h_law[i]).abs());
+        }
     }
     max
 }
+
+/// Boost speed of the Lorentz-invariance check.
+const BOOST_BETA: f64 = 0.6;
+
+/// Flux of `D` from a unit point charge through the cube `|xᵢ| ≤ 1`, divided
+/// by the charge. Gauss's law requires 1 with the charge inside the cube and 0
+/// with it outside. Midpoint quadrature.
+fn cube_flux_per_charge(charge: [f64; 3]) -> f64 {
+    const N: usize = 60;
+    let cell = 2.0 / N as f64;
+    let mut flux = 0.0;
+    for axis in 0..3 {
+        for side in [-1.0, 1.0] {
+            for i in 0..N {
+                for j in 0..N {
+                    let mut r = [0.0; 3];
+                    r[axis] = side;
+                    r[(axis + 1) % 3] = -1.0 + (i as f64 + 0.5) * cell;
+                    r[(axis + 2) % 3] = -1.0 + (j as f64 + 0.5) * cell;
+                    let s = [0, 1, 2].map(|k| r[k] - charge[k]);
+                    let r2: f64 = s.iter().map(|v| v * v).sum();
+                    flux += side * s[axis] / (4.0 * std::f64::consts::PI * r2.powf(1.5));
+                }
+            }
+        }
+    }
+    flux * cell * cell
+}
+
+/// `(flux with the charge inside, flux with it outside)`.
+fn gauss_flux_check() -> (f64, f64) {
+    (
+        cube_flux_per_charge([0.2, -0.1, 0.3]),
+        cube_flux_per_charge([1.8, 0.4, -0.2]),
+    )
+}
+
+/// Largest Faraday and Ampère residuals of the plane wave
+/// `E_y = cos(k(x − v t))`, `B_z = E_y/v` with `k = 1`, for `D = ε_r E` and
+/// `H = B/μ_r` in units with `c = 1`.
+fn medium_wave_residuals(epsilon_r: f64, mu_r: f64, v: f64) -> (f64, f64) {
+    let e = move |p: [f64; 4]| (p[1] - v * p[0]).cos();
+    let mut out = (0.0_f64, 0.0_f64);
+    for i in 0..8 {
+        let p = [0.13 * f64::from(i), 0.29 * f64::from(i), 0.0, 0.0];
+        let b = |q: [f64; 4]| e(q) / v;
+        let faraday = partial(&b, 0, p) + partial(&e, 1, p);
+        let ampere = -partial(&b, 1, p) / mu_r - epsilon_r * partial(&e, 0, p);
+        out = (out.0.max(faraday.abs()), out.1.max(ampere.abs()));
+    }
+    out
+}
+
+/// Pass threshold of [`medium_wave_residuals`]. The central difference with
+/// step 1e-2 leaves about 2e-5 of each cancelled term.
+const MEDIUM_WAVE_TOL: f64 = 1e-3;
 
 /// Max residual of Gauss's law `∇·E + m² φ = 0` for a Coulomb field away
 /// from its source, by central finite differences. E = r⃗/r³ and φ = 1/r.
@@ -194,7 +338,7 @@ fn coulomb_gauss_residual() -> f64 {
 }
 
 /// Maximum sampled |(∇×B)_y − ∂t E_y + m² A_y| for the source-free field.
-fn plane_wave_ampere_residual(m2: f64, omega: f64) -> f64 {
+fn plane_wave_ampere_residual(m2: f64, omega: f64, displacement: f64) -> f64 {
     let h = 1e-4;
     let mut max = 0.0_f64;
     for i in 0..8 {
@@ -203,7 +347,7 @@ fn plane_wave_ampere_residual(m2: f64, omega: f64) -> f64 {
         let dey_dt = (wave_ey(t + h, x, omega) - wave_ey(t - h, x, omega)) / (2.0 * h);
         let dbz_dx = (wave_bz(t, x + h, omega) - wave_bz(t, x - h, omega)) / (2.0 * h);
         let ay = (x - omega * t).sin();
-        max = max.max((-dbz_dx - dey_dt + m2 * ay).abs());
+        max = max.max((-dbz_dx - displacement * dey_dt + m2 * ay).abs());
     }
     max
 }
@@ -255,6 +399,8 @@ const MAXWELL_DF_EQ: &str = "maxwell dF=0";
 const MONOPOLE_EQ: &str = "dF = *j_m";
 /// Proca mass term on the massive-vector fork.
 const PROCA_EQ: &str = "proca m2 A";
+/// Ampère's law without Maxwell's displacement current, `∇×B = J`.
+const NO_DISPLACEMENT_EQ: &str = "ampere without dE/dt";
 /// Corrupt orientation data on the flip fork: triangle 0 changes sign.
 const ORIENTATION_FLIP_EQ: &str = "orientation flip";
 /// Open-boundary data on the boundary fork: triangle 0 drops out.
@@ -303,19 +449,17 @@ fn constitutive_domain() -> DomainOfValidity {
     )
 }
 
-fn parse_maxwell_bianchi(pkg: &TheoryPackage) -> Result<(bool, bool, bool, bool), String> {
+fn parse_maxwell_bianchi(pkg: &TheoryPackage) -> Result<MaxwellForks, String> {
     let mut homogeneous = false;
-    let mut monopole = false;
-    let mut proca = false;
-    let mut orientation_flip = false;
-    let mut open_boundary = false;
+    let mut forks = MaxwellForks::default();
     for eq in &pkg.equations {
         match eq.trim() {
             MAXWELL_DF_EQ => homogeneous = true,
-            MONOPOLE_EQ => monopole = true,
-            PROCA_EQ => proca = true,
-            ORIENTATION_FLIP_EQ => orientation_flip = true,
-            OPEN_BOUNDARY_EQ => open_boundary = true,
+            MONOPOLE_EQ => forks.monopole = true,
+            PROCA_EQ => forks.proca = true,
+            ORIENTATION_FLIP_EQ => forks.orientation_flip = true,
+            OPEN_BOUNDARY_EQ => forks.open_boundary = true,
+            NO_DISPLACEMENT_EQ => forks.no_displacement = true,
             _ => {}
         }
     }
@@ -325,7 +469,7 @@ fn parse_maxwell_bianchi(pkg: &TheoryPackage) -> Result<(bool, bool, bool, bool)
             pkg.id
         ));
     }
-    Ok((monopole, proca, orientation_flip, open_boundary))
+    Ok(forks)
 }
 
 fn faraday_domain() -> DomainOfValidity {
@@ -430,6 +574,51 @@ struct MaxwellForks {
     proca: bool,
     orientation_flip: bool,
     open_boundary: bool,
+    no_displacement: bool,
+}
+
+impl MaxwellForks {
+    /// Coefficient of the displacement current in Ampère's law.
+    fn displacement(self) -> f64 {
+        if self.no_displacement {
+            0.0
+        } else {
+            1.0
+        }
+    }
+}
+
+/// Faraday and Ampère in a linear medium, tested on the wave that travels at
+/// `1/√(ε_r μ_r)`. Tellegen and Pasteur media have two such waves, which this
+/// encoding does not solve for, so there the law is only stated.
+fn medium_wave_verdict(
+    claim: &Claim,
+    epsilon_r: f64,
+    mu_r: f64,
+    bianisotropic: bool,
+    law: &str,
+) -> Verdict {
+    if bianisotropic {
+        return Verdict::holds(claim, law).asserted();
+    }
+    let v = 1.0 / refractive_index(epsilon_r, mu_r);
+    let (faraday, ampere) = medium_wave_residuals(epsilon_r, mu_r, v);
+    let r = if claim.id_str() == FARADAY {
+        faraday
+    } else {
+        ampere
+    };
+    // Relative to the size of the terms that cancel.
+    let scale = (1.0 / v).max(epsilon_r * v);
+    if r / scale < MEDIUM_WAVE_TOL {
+        Verdict::holds(claim, law)
+    } else {
+        Verdict::fails(claim, "the medium's plane wave misses this equation")
+    }
+    .with_evidence([format!(
+        "plane wave at v = {v:.4} c: residual {r:.1e}, relative {:.1e} (tolerance {MEDIUM_WAVE_TOL:.0e})",
+        r / scale
+    )])
 }
 
 fn eval_em(
@@ -473,11 +662,19 @@ fn eval_em(
                 } else {
                     (0.0, coulomb_gauss_residual())
                 };
-                if r < 1e-4 {
+                let (inside, outside) = gauss_flux_check();
+                let flux_ok = (inside - 1.0).abs() < 1e-3 && outside.abs() < 1e-3;
+                if r < 1e-4 && !flux_ok {
+                    Verdict::fails(claim, "the Coulomb flux does not count the enclosed charge")
+                        .with_class(ClaimClass::ModelInternal)
+                        .with_evidence([format!(
+                            "flux/charge through a cube: {inside:.4} with the charge inside, {outside:.4} outside"
+                        )])
+                } else if r < 1e-4 {
                     Verdict::holds(claim, "∇·E = 0 in vacuum away from charges")
                         .with_class(ClaimClass::ModelInternal)
                         .with_evidence([format!(
-                            "verified numerically on a Coulomb field: max |∇·E + m²φ| = {r:.1e}"
+                            "verified numerically on a Coulomb field: max |∇·E + m²φ| = {r:.1e}; flux/charge through a cube = {inside:.4} (charge inside), {outside:.4} (outside)"
                         )])
                 } else {
                     Verdict::fails(
@@ -490,7 +687,7 @@ fn eval_em(
                     )])
                 }
             } else {
-                Verdict::holds(claim, "∇·D = ρ_free (macroscopic form)")
+                Verdict::holds(claim, "∇·D = ρ_free (macroscopic form)").asserted()
             }
         }
         FARADAY => {
@@ -567,13 +764,19 @@ fn eval_em(
                     }
                 }
             } else {
-                Verdict::holds(claim, "∇×E = −∂B/∂t (macroscopic form in the medium)")
+                medium_wave_verdict(
+                    claim,
+                    epsilon_r,
+                    mu_r,
+                    tellegen || chiral,
+                    "∇×E = −∂B/∂t (macroscopic form in the medium)",
+                )
             }
         }
         AMPERE => {
             if vacuum {
                 let m2 = if forks.proca { PROCA_M2 } else { 0.0 };
-                let r = plane_wave_ampere_residual(m2, 1.0);
+                let r = plane_wave_ampere_residual(m2, 1.0, forks.displacement());
                 let verdict = if r < 1e-6 {
                     Verdict::holds(
                         claim,
@@ -586,23 +789,43 @@ fn eval_em(
                     )
                 };
                 verdict.with_class(ClaimClass::ModelInternal).with_evidence([format!(
-                    "k = ω = 1, m² = {m2}, max |(∇×B)_y − ∂t E_y + m² A_y| = {r:.3e} (tolerance 1e-6)"
+                    "k = ω = 1, m² = {m2}, max |(∇×B)_y − {}∂t E_y + m² A_y| = {r:.3e} (tolerance 1e-6)",
+                    if forks.no_displacement { "0·" } else { "" }
                 )])
             } else {
-                Verdict::holds(
+                medium_wave_verdict(
                     claim,
+                    epsilon_r,
+                    mu_r,
+                    tellegen || chiral,
                     "∇×H = J_free + ∂D/∂t (macroscopic form in the medium)",
                 )
             }
         }
-        CHARGE_CONSERVATION => Verdict::holds(
-            claim,
-            "∂ρ/∂t + ∇·J = 0 follows from Gauss + Ampère (divergence of the curl)",
-        )
-        .with_evidence([format!(
-            "∇·(∇×A) = {:.1e} ≈ 0 verified numerically — the identity behind continuity",
-            div_curl_residual()
-        )]),
+        CHARGE_CONSERVATION => {
+            let m2 = if forks.proca { PROCA_M2 } else { 0.0 };
+            let r = continuity_residual(m2, forks.displacement());
+            if r < 1e-6 {
+                Verdict::holds(
+                    claim,
+                    "∂ρ/∂t + ∇·J = 0 follows from Gauss + Ampère (divergence of the curl)",
+                )
+            } else if forks.no_displacement {
+                Verdict::fails(
+                    claim,
+                    "without the displacement current Ampère's law forces ∇·J = 0, which contradicts a changing ρ",
+                )
+            } else {
+                Verdict::fails(
+                    claim,
+                    "Proca mass term: the field equations give ∂ρ/∂t + ∇·J = m²(∂φ/∂t + ∇·A), so conservation is no longer automatic",
+                )
+            }
+            .with_evidence([format!(
+                "ρ and J read off a generic (φ, A) through Gauss + Ampère: max |∂ρ/∂t + ∇·J| = {r:.1e} (m² = {m2}, displacement coefficient {})",
+                forks.displacement()
+            )])
+        }
         CONSTITUTIVE_LINEAR => {
             if chiral {
                 let (nl, nr) = constitutive_indices(epsilon_r, mu_r, false, true);
@@ -633,10 +856,11 @@ fn eval_em(
             }
         }
         LORENTZ_INVARIANCE => {
-            if vacuum {
+            let r = boost_residual(Response::new(epsilon_r, mu_r, tellegen, chiral), BOOST_BETA);
+            if r < 1e-9 {
                 Verdict::holds(
                     claim,
-                    "vacuum Maxwell equations are invariant under Lorentz boosts",
+                    "the constitutive law keeps its form under a boost, so the field equations do too",
                 )
             } else {
                 Verdict::fails(
@@ -644,6 +868,9 @@ fn eval_em(
                     "a material medium selects a rest frame, breaking boost invariance",
                 )
             }
+            .with_evidence([format!(
+                "boost at β = {BOOST_BETA}: max |(D, H)' − law(E', B')| = {r:.1e} (ε_r = {epsilon_r}, μ_r = {mu_r})"
+            )])
         }
         QUASI_STATIC_VALID => Verdict::inapplicable(
             claim,
@@ -694,6 +921,8 @@ pub struct MaxwellVacuum {
     orientation_flip: bool,
     /// Open-boundary data on the shared 2-sphere. Not a knob.
     open_boundary: bool,
+    /// `ampere without dE/dt` on the package. Not a knob.
+    no_displacement: bool,
 }
 
 impl MaxwellVacuum {
@@ -713,6 +942,9 @@ impl MaxwellVacuum {
         }
         if self.open_boundary {
             equations.push(OPEN_BOUNDARY_EQ.to_string());
+        }
+        if self.no_displacement {
+            equations.push(NO_DISPLACEMENT_EQ.to_string());
         }
         TheoryPackage {
             id: self.id().to_string(),
@@ -739,12 +971,19 @@ impl MaxwellVacuum {
                 pkg.id
             ));
         }
-        let (monopole, proca, orientation_flip, open_boundary) = parse_maxwell_bianchi(pkg)?;
+        let MaxwellForks {
+            monopole,
+            proca,
+            orientation_flip,
+            open_boundary,
+            no_displacement,
+        } = parse_maxwell_bianchi(pkg)?;
         Ok(Self {
             monopole,
             proca,
             orientation_flip,
             open_boundary,
+            no_displacement,
         })
     }
 
@@ -837,6 +1076,7 @@ impl Theory for MaxwellVacuum {
                 proca: self.proca,
                 orientation_flip: self.orientation_flip,
                 open_boundary: self.open_boundary,
+                no_displacement: self.no_displacement,
             },
             claim,
         )
@@ -851,6 +1091,7 @@ impl Theory for MaxwellVacuum {
         fork.proca = parsed.proca;
         fork.orientation_flip = parsed.orientation_flip;
         fork.open_boundary = parsed.open_boundary;
+        fork.no_displacement = parsed.no_displacement;
         Ok(Box::new(fork))
     }
     fn structural_mutations(&self) -> Vec<(String, Box<dyn Theory>)> {
@@ -908,6 +1149,19 @@ impl Theory for MaxwellVacuum {
                     let mut fork = self.clone();
                     fork.open_boundary = true;
                     out.push(("add-boundary".into(), Box::new(fork)));
+                }
+            }
+        }
+        if !self.no_displacement {
+            let mutated = apply_mutation(
+                &pkg,
+                &PackageMutation::AppendEquation(NO_DISPLACEMENT_EQ.to_string()),
+            );
+            if let Ok(parsed) = Self::from_package(&mutated) {
+                if parsed.no_displacement {
+                    let mut fork = self.clone();
+                    fork.no_displacement = true;
+                    out.push(("drop-displacement-current".into(), Box::new(fork)));
                 }
             }
         }
@@ -1405,7 +1659,8 @@ impl Theory for OhmCircuit {
             GAUSS => Verdict::holds(
                 claim,
                 "capacitor charge Q = CV is Gauss's law in the lumped limit",
-            ),
+            )
+            .asserted(),
             FARADAY => {
                 let r = lumped_faraday_residual(self.flux);
                 if r < 1e-9 {
@@ -1429,24 +1684,25 @@ impl Theory for OhmCircuit {
                     )])
                 }
             }
-            AMPERE => Verdict::holds(claim, "displacement current shows up as capacitor current"),
-            CHARGE_CONSERVATION => {
-                if self.tline {
-                    Verdict::fails(
-                        claim,
-                        "transmission-line delay: Kirchhoff current law is not instantaneous",
-                    )
-                } else {
-                    Verdict::holds(
-                        claim,
-                        "Kirchhoff's current law is exactly charge conservation",
-                    )
-                }
+            AMPERE => Verdict::holds(claim, "displacement current shows up as capacitor current")
+                .asserted(),
+            CHARGE_CONSERVATION => if self.tline {
+                Verdict::fails(
+                    claim,
+                    "transmission-line delay: Kirchhoff current law is not instantaneous",
+                )
+            } else {
+                Verdict::holds(
+                    claim,
+                    "Kirchhoff's current law is exactly charge conservation",
+                )
             }
+            .asserted(),
             LORENTZ_INVARIANCE => Verdict::fails(
                 claim,
                 "quasi-static circuit theory has a preferred (lab) rest frame",
-            ),
+            )
+            .asserted(),
             CONSTITUTIVE_LINEAR => Verdict::inapplicable(
                 claim,
                 "lumped circuits are not a field constitutive encoding",
@@ -1562,6 +1818,55 @@ mod tests {
     }
 
     #[test]
+    fn charge_conservation_needs_the_displacement_current() {
+        assert!(continuity_residual(0.0, 1.0) < 1e-6);
+        assert!(continuity_residual(0.0, 0.0) > 0.1);
+        assert!(continuity_residual(PROCA_M2, 1.0) > 0.1);
+        let fork = MaxwellVacuum::default()
+            .structural_mutations()
+            .into_iter()
+            .find(|(l, _)| l == "drop-displacement-current")
+            .unwrap()
+            .1;
+        assert_eq!(
+            verdict(fork.as_ref(), CHARGE_CONSERVATION),
+            VerdictKind::Fails
+        );
+        assert_eq!(verdict(fork.as_ref(), AMPERE), VerdictKind::Fails);
+        assert_eq!(verdict(fork.as_ref(), FARADAY), VerdictKind::Holds);
+        assert_eq!(
+            verdict(fork.as_ref(), LORENTZ_INVARIANCE),
+            VerdictKind::Holds,
+            "the boost check reads the constitutive law, not Ampère's law"
+        );
+    }
+
+    #[test]
+    fn boost_residual_sees_only_a_rest_frame() {
+        let r = |e, m| boost_residual(Response::new(e, m, false, false), 0.6);
+        assert!(r(1.0, 1.0) < 1e-12);
+        // ε_r μ_r = 1 is a rescaled vacuum: still boost invariant.
+        assert!(r(2.0, 0.5) < 1e-12);
+        assert!(r(2.25, 1.0) > 0.1);
+        assert!(r(1.0, 1.1) > 1e-2);
+        assert!(boost_residual(Response::new(1.0, 1.0, false, true), 0.6) > 1e-2);
+    }
+
+    #[test]
+    fn gauss_flux_counts_only_the_enclosed_charge() {
+        let (inside, outside) = gauss_flux_check();
+        assert!((inside - 1.0).abs() < 1e-3, "{inside}");
+        assert!(outside.abs() < 1e-3, "{outside}");
+    }
+
+    #[test]
+    fn medium_wave_obeys_ampere_only_at_its_own_speed() {
+        let (f, a) = medium_wave_residuals(2.25, 1.0, 1.0 / 1.5);
+        assert!(f < 1e-3 && a < 1e-3, "{f} {a}");
+        assert!(medium_wave_residuals(2.25, 1.0, 1.0).1 > 0.5);
+    }
+
+    #[test]
     fn vacuum_wave_speed_is_an_executed_consistency_check() {
         let v = MaxwellVacuum::default();
         let claim = v
@@ -1615,7 +1920,7 @@ mod tests {
             "faraday residual {}",
             plane_wave_faraday_residual(0.0)
         );
-        let ampere_residual = plane_wave_ampere_residual(0.0, 1.0);
+        let ampere_residual = plane_wave_ampere_residual(0.0, 1.0, 1.0);
         assert!(ampere_residual < 1e-6, "ampere residual {ampere_residual}");
         let v = MaxwellVacuum::default();
         let faraday = v
@@ -1630,9 +1935,9 @@ mod tests {
     fn divergence_of_a_curl_vanishes() {
         // The identity behind charge conservation, verified numerically.
         assert!(
-            div_curl_residual() < 1e-6,
+            continuity_residual(0.0, 1.0) < 1e-6,
             "div(curl A) residual {}",
-            div_curl_residual()
+            continuity_residual(0.0, 1.0)
         );
     }
 
@@ -2189,7 +2494,7 @@ mod tests {
             "inhomogeneous Faraday residual must be the magnetic current, got {jm}"
         );
         let probes = MaxwellVacuum::default().structural_mutations();
-        assert_eq!(probes.len(), 4);
+        assert_eq!(probes.len(), 5);
         assert!(
             probes.iter().any(|(label, _)| label == "add-monopole"),
             "live Maxwell must offer add-monopole: {:?}",
@@ -2626,14 +2931,14 @@ mod tests {
         assert_eq!(verdict(&v, AMPERE), VerdictKind::Holds);
         assert_eq!(verdict(&fork, AMPERE), VerdictKind::Fails);
         // The largest sampled phase is x − t = 1.12. Only m² A_y survives.
-        let ampere_residual = plane_wave_ampere_residual(PROCA_M2, 1.0);
+        let ampere_residual = plane_wave_ampere_residual(PROCA_M2, 1.0, 1.0);
         assert!((ampere_residual - PROCA_M2 * 1.12_f64.sin()).abs() < 1e-8);
         // A transverse Proca wave at the same k = 1 satisfies ω² = 1 + m².
         let omega = (1.0 + PROCA_M2).sqrt();
-        assert!(plane_wave_ampere_residual(PROCA_M2, omega) < 1e-6);
+        assert!(plane_wave_ampere_residual(PROCA_M2, omega, 1.0) < 1e-6);
         assert_eq!(verdict(&fork, WAVE_SPEED_C), VerdictKind::Holds);
         assert_eq!(verdict(&fork, LORENTZ_INVARIANCE), VerdictKind::Holds);
-        assert_eq!(verdict(&fork, CHARGE_CONSERVATION), VerdictKind::Holds);
+        assert_eq!(verdict(&fork, CHARGE_CONSERVATION), VerdictKind::Fails);
         assert_eq!(verdict(&fork, CONSTITUTIVE_LINEAR), VerdictKind::Holds);
         assert_eq!(
             verdict(&fork, QUASI_STATIC_VALID),

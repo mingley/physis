@@ -71,9 +71,16 @@ not those knobs: Green–Schwarz fails because dimension 120 is not a 10D
 solution, while SM still embeds via SO(10). Type II, bosonic, and M-theory
 have no package.
 
-The Standard Model also carries `sm.hypercharge-derivation`, which goes one step further than checking cancellation: it **solves** the anomaly conditions for the hypercharges themselves in exact `Ratio` arithmetic. Fixing only the normalization `Y_Q = 1/6`, the linear anomalies give `Y_L = −1/2` and `Y_e = 1`, and the `[U(1)]³` cubic then forces `{Y_u, Y_d} = {−2/3, 1/3}` as roots of a quadratic whose discriminant is the square `1` in Q (`Ratio::checked_sqrt`). The measured assignments come out as a *consequence* of consistency, not an input (`derive_hypercharges`). If the discriminant is not a square, the cell Fails and does not mint P3N. This is the mechanized form of "accommodate vs derive": here the SM genuinely *derives* its charges. That overlay is also `CertifiedNumeric` / P3N, not a Lean receipt.
+The gravitational side is computed. The exact twelve-form anomaly
+(Alvarez-Gaumé–Witten) of the Type IIB gravitini, dilatini and self-dual
+four-form sums to zero, and dropping any one of them breaks it. For N = 1 the
+irreducible `tr R⁶` term vanishes only with 496 gaugini, which is derived
+rather than looked up. That SO(32) and E₈×E₈ also factorize the gauge part is
+still encoded, and the M-theory cell is `asserted`.
 
-`empirical.charge-quantization` then sets `Q = T₃ + Y` from those derived hypercharges. Left-handed doublet charges must match `−Y` of the conjugate singlets, the neutrino is neutral, and a hydrogen atom `2 Q_u + Q_d + Q_e` vanishes exactly. That overlay is a third P3N cell, not a catalog lookup of charge-thirds, not GUT `Tr Q`, and not Lean. A left/right mismatch Fails without P3N.
+The Standard Model also carries `sm.hypercharge-derivation`, which goes one step further than checking cancellation: it **solves** the anomaly conditions for the hypercharges themselves in exact `Ratio` arithmetic. Fixing only the normalization `Y_Q = 1/6`, the linear anomalies give `Y_L = −1/2` and `Y_e = 1`, and the `[U(1)]³` cubic then forces `{Y_u, Y_d} = {−2/3, 1/3}` as roots of a quadratic whose discriminant is the square `1` in Q (`Ratio::checked_sqrt`). The measured assignments come out as a *consequence* of consistency, not an input (`derive_hypercharges`). If the discriminant is not a square, the cell Fails and does not mint P3N. It also Fails on `add-missing-eR`: without `e_R` the conditions force `Y_Q = Y_L = 0`. This is the mechanized form of "accommodate vs derive": here the SM genuinely *derives* its charges. That overlay is also `CertifiedNumeric` / P3N, not a Lean receipt.
+
+`empirical.charge-quantization` then sets `Q = T₃ + Y` from those derived hypercharges. Left-handed doublet charges must match `−Y` of the conjugate singlets, the neutrino is neutral, and a hydrogen atom `2 Q_u + Q_d + Q_e` vanishes exactly. That overlay is a third P3N cell, not a catalog lookup of charge-thirds, not GUT `Tr Q`, and not Lean. A left/right mismatch Fails without P3N, and so does `add-missing-eR`.
 
 ## Distinctive critique facts encoded as heuristics / conjectures
 

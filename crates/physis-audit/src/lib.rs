@@ -3,6 +3,8 @@
 #![forbid(unsafe_code)]
 #![warn(missing_docs)]
 
+pub mod physics;
+
 use std::path::PathBuf;
 
 use physis_core::formal::FormalClaim;

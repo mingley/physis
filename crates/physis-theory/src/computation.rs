@@ -421,7 +421,8 @@ impl Theory for CombinationalCircuit {
             TURING_COMPLETE => Verdict::fails(
                 claim,
                 "no memory or unbounded tape: a NAND netlist is not Turing complete",
-            ),
+            )
+            .asserted(),
             DETERMINISTIC => {
                 let extra = self.extra_drivers();
                 let r = self.driver_disagreement();
@@ -445,8 +446,9 @@ impl Theory for CombinationalCircuit {
             DECIDABLE_EQUIVALENCE => Verdict::holds(
                 claim,
                 "circuit equivalence is decidable (coNP-complete, but decidable)",
-            ),
-            RESOURCE_BOUNDED => Verdict::holds(claim, "bounded by gate count and depth"),
+            )
+            .asserted(),
+            RESOURCE_BOUNDED => Verdict::holds(claim, "bounded by gate count and depth").asserted(),
             FEASIBLE_DECISION => Verdict::undecidable(
                 claim,
                 "circuit equivalence is coNP-complete; this lab does not brute-force SAT",

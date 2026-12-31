@@ -115,30 +115,57 @@ fn schwarzschild_f(r_m: f64) -> f64 {
     1.0 - HORIZON_R_M / r_m
 }
 
+/// A static metric `−f dt² + dr²/f + r² dΩ²`: a chart plus its lapse `f(r)`.
+/// The lab only ever evaluates [`schwarzschild_f`]. The function is a field so
+/// that a test can hand the checks a different metric and watch them refuse.
+#[derive(Clone, Copy)]
+pub(crate) struct Background {
+    chart: Chart,
+    lapse: fn(f64) -> f64,
+}
+
+impl From<Chart> for Background {
+    fn from(chart: Chart) -> Self {
+        Self {
+            chart,
+            lapse: schwarzschild_f,
+        }
+    }
+}
+
+/// Mass inside radius `r`, `r (1 − f)/2` in units of `M`. It is 1 at every
+/// radius for Schwarzschild and for no other `f`: `g_tt·g_rr = −1` holds for
+/// every `f`, so on its own it cannot tell which metric was checked.
+fn enclosed_mass(lapse: fn(f64) -> f64, r_m: f64) -> f64 {
+    r_m * (1.0 - lapse(r_m)) / 2.0
+}
+
 /// Direct metric components `(g_tt, g_rr)` in Schwarzschild coordinates
 /// (signature `−+++`).
-fn metric_schwarzschild(r_m: f64) -> (f64, f64) {
-    let f = schwarzschild_f(r_m);
+fn metric_schwarzschild(lapse: fn(f64) -> f64, r_m: f64) -> (f64, f64) {
+    let f = lapse(r_m);
     (-f, 1.0 / f)
 }
 
 /// Direct metric components `(g_vv, g_vr, g_rr)` in advanced EF coordinates.
-fn metric_ef(r_m: f64) -> (f64, f64, f64) {
-    (-schwarzschild_f(r_m), 1.0, 0.0)
+fn metric_ef(lapse: fn(f64) -> f64, r_m: f64) -> (f64, f64, f64) {
+    (-lapse(r_m), 1.0, 0.0)
 }
 
 /// EF `g_rr` via the Jacobian transform from Schwarzschild components: with
 /// `t = v − r*` and `∂t/∂r = −1/f`, `g'_rr = (∂t/∂r)²g_tt + g_rr`, which
 /// cancels to zero. This is the independent path behind the cross-check.
-fn jacobian_ef_grr(r_m: f64) -> f64 {
-    let f = schwarzschild_f(r_m);
+fn jacobian_ef_grr(lapse: fn(f64) -> f64, r_m: f64) -> f64 {
+    let f = lapse(r_m);
     let dtdr = -1.0 / f;
-    let (g_tt, g_rr) = metric_schwarzschild(r_m);
+    let (g_tt, g_rr) = metric_schwarzschild(lapse, r_m);
     dtdr * dtdr * g_tt + g_rr
 }
 
 /// Outcome of the reciprocal-identity computation on one domain.
 pub(crate) struct ReciprocalCheck {
+    /// Largest `|r(1 − f)/2 − 1|`: zero only for the Schwarzschild metric.
+    pub mass_dev: f64,
     /// Max over samples of `|product − expected|`, where the expected
     /// product is `−1` (Schwarzschild) or `0` (EF).
     pub max_dev: f64,
@@ -166,7 +193,12 @@ fn domain_refused(chart: Chart, r_min_m: f64) -> bool {
 /// Returns `None` when [`domain_refused`] applies. The identity is
 /// `Λ`-independent (any static spherical `f(r)` gives the same reciprocal
 /// product), so this is chart geometry, never an Einstein-equation proof.
-pub(crate) fn schwarzschild_reciprocal(chart: Chart, r_min_m: f64) -> Option<ReciprocalCheck> {
+pub(crate) fn schwarzschild_reciprocal(
+    bg: impl Into<Background>,
+    r_min_m: f64,
+) -> Option<ReciprocalCheck> {
+    let bg = bg.into();
+    let chart = bg.chart;
     if domain_refused(chart, r_min_m) {
         return None;
     }
@@ -176,6 +208,7 @@ pub(crate) fn schwarzschild_reciprocal(chart: Chart, r_min_m: f64) -> Option<Rec
     };
     let mut max_dev = 0.0_f64;
     let mut product_at_rmin = 0.0_f64;
+    let mut mass_dev = 0.0_f64;
     let mut transform_max = 0.0_f64;
     let mut transform_samples = 0;
     for i in 0..RECIPROCAL_SAMPLES {
@@ -183,11 +216,11 @@ pub(crate) fn schwarzschild_reciprocal(chart: Chart, r_min_m: f64) -> Option<Rec
             r_min_m + (EXTERIOR_R_MAX_M - r_min_m) * (i as f64) / ((RECIPROCAL_SAMPLES - 1) as f64);
         let product = match chart {
             Chart::Schwarzschild => {
-                let (g_tt, g_rr) = metric_schwarzschild(r);
+                let (g_tt, g_rr) = metric_schwarzschild(bg.lapse, r);
                 g_tt * g_rr
             }
             Chart::EddingtonFinkelstein => {
-                let (g_vv, _, g_rr) = metric_ef(r);
+                let (g_vv, _, g_rr) = metric_ef(bg.lapse, r);
                 g_vv * g_rr
             }
         };
@@ -195,14 +228,16 @@ pub(crate) fn schwarzschild_reciprocal(chart: Chart, r_min_m: f64) -> Option<Rec
             product_at_rmin = product;
         }
         max_dev = max_dev.max((product - expected).abs());
+        mass_dev = mass_dev.max((enclosed_mass(bg.lapse, r) - 1.0).abs());
         if (r - HORIZON_R_M).abs() > TRANSFORM_SAFE_HALF_WIDTH_M {
-            transform_max = transform_max.max(jacobian_ef_grr(r).abs());
+            transform_max = transform_max.max(jacobian_ef_grr(bg.lapse, r).abs());
             transform_samples += 1;
         }
     }
     Some(ReciprocalCheck {
         max_dev,
         product_at_rmin,
+        mass_dev,
         n_samples: RECIPROCAL_SAMPLES,
         transform_agrees: transform_max <= 1e-9,
         transform_samples,
@@ -268,15 +303,16 @@ pub(crate) fn invert_4x4(m: Mat4) -> Mat4 {
 /// (geometric units, signature `−+++`). Index 0 is `t` (Schwarzschild
 /// chart) or `v` (EF chart). Nothing here is a series in `M/r`: the
 /// full `f(r) = 1 − 2M/r` is encoded.
-pub(crate) fn schwarzschild_metric(chart: Chart, x: [f64; 4]) -> Mat4 {
+pub(crate) fn schwarzschild_metric(bg: impl Into<Background>, x: [f64; 4]) -> Mat4 {
+    let bg = bg.into();
     let r = x[1];
     let th = x[2];
-    let f = schwarzschild_f(r);
+    let f = (bg.lapse)(r);
     let mut g = [[0.0_f64; 4]; 4];
     g[0][0] = -f;
     g[2][2] = r * r;
     g[3][3] = r * r * th.sin() * th.sin();
-    match chart {
+    match bg.chart {
         Chart::Schwarzschild => {
             g[1][1] = 1.0 / f;
         }
@@ -291,22 +327,23 @@ pub(crate) fn schwarzschild_metric(chart: Chart, x: [f64; 4]) -> Mat4 {
 /// Levi-Civita connection from numeric metric derivatives:
 /// `Γ^ρ_μν = ½g^ρσ(∂_μg_νσ + ∂_νg_μσ − ∂_σg_μν)`.
 /// Symmetric in `μν` by construction (torsion-free assumption).
-pub(crate) fn christoffel(chart: Chart, x: [f64; 4]) -> Gamma {
+pub(crate) fn christoffel(bg: impl Into<Background>, x: [f64; 4]) -> Gamma {
+    let bg = bg.into();
     let mut dg = [[[0.0_f64; 4]; 4]; 4];
     for lam in 0..4 {
         let mut xp = x;
         xp[lam] += FD_H;
         let mut xm = x;
         xm[lam] -= FD_H;
-        let gp = schwarzschild_metric(chart, xp);
-        let gm = schwarzschild_metric(chart, xm);
+        let gp = schwarzschild_metric(bg, xp);
+        let gm = schwarzschild_metric(bg, xm);
         for mu in 0..4 {
             for nu in 0..4 {
                 dg[mu][nu][lam] = (gp[mu][nu] - gm[mu][nu]) / (2.0 * FD_H);
             }
         }
     }
-    let gi = invert_4x4(schwarzschild_metric(chart, x));
+    let gi = invert_4x4(schwarzschild_metric(bg, x));
     let mut gam = [[[0.0_f64; 4]; 4]; 4];
     for rho in 0..4 {
         for mu in 0..4 {
@@ -330,15 +367,16 @@ pub(crate) fn christoffel(chart: Chart, x: [f64; 4]) -> Gamma {
 /// cancellation structure rather than rescaling it.
 // Tensor index contractions have no iterator form.
 #[allow(clippy::needless_range_loop)]
-pub(crate) fn riemann(chart: Chart, x: [f64; 4], flip: bool) -> Riemann {
+pub(crate) fn riemann(bg: impl Into<Background>, x: [f64; 4], flip: bool) -> Riemann {
+    let bg = bg.into();
     let mut dgam = [[[[0.0_f64; 4]; 4]; 4]; 4];
     for mu in 0..4 {
         let mut xp = x;
         xp[mu] += FD_H;
         let mut xm = x;
         xm[mu] -= FD_H;
-        let gp = christoffel(chart, xp);
-        let gm = christoffel(chart, xm);
+        let gp = christoffel(bg, xp);
+        let gm = christoffel(bg, xm);
         for rho in 0..4 {
             for nu in 0..4 {
                 for sgm in 0..4 {
@@ -347,7 +385,7 @@ pub(crate) fn riemann(chart: Chart, x: [f64; 4], flip: bool) -> Riemann {
             }
         }
     }
-    let gam = christoffel(chart, x);
+    let gam = christoffel(bg, x);
     let sign = if flip { -1.0 } else { 1.0 };
     let mut r = [[[[0.0_f64; 4]; 4]; 4]; 4];
     for rho in 0..4 {
@@ -369,9 +407,10 @@ pub(crate) fn riemann(chart: Chart, x: [f64; 4], flip: bool) -> Riemann {
 
 /// Kretschmann scalar `K = R_ρσμν R^ρσμν` (all three lower indices
 /// raised). Closed form on Schwarzschild: `48M²/r⁶` with `M = 1`.
-pub(crate) fn kretschmann(chart: Chart, x: [f64; 4]) -> f64 {
-    let r = riemann(chart, x, false);
-    let g = schwarzschild_metric(chart, x);
+pub(crate) fn kretschmann(bg: impl Into<Background>, x: [f64; 4]) -> f64 {
+    let bg = bg.into();
+    let r = riemann(bg, x, false);
+    let g = schwarzschild_metric(bg, x);
     let gi = invert_4x4(g);
     let mut k = 0.0_f64;
     for rho in 0..4 {
@@ -403,8 +442,9 @@ pub(crate) fn kretschmann(chart: Chart, x: [f64; 4]) -> f64 {
 /// [`riemann`] (tests only).
 // Tensor index contractions and cyclic permutes have no iterator form.
 #[allow(clippy::needless_range_loop)]
-pub(crate) fn bianchi_residual(chart: Chart, x: [f64; 4], flip: bool) -> f64 {
-    let r = riemann(chart, x, flip);
+pub(crate) fn bianchi_residual(bg: impl Into<Background>, x: [f64; 4], flip: bool) -> f64 {
+    let bg = bg.into();
+    let r = riemann(bg, x, flip);
     let mut max = 0.0_f64;
     for rho in 0..4 {
         for sgm in 0..4 {
@@ -420,6 +460,30 @@ pub(crate) fn bianchi_residual(chart: Chart, x: [f64; 4], flip: bool) -> f64 {
     max
 }
 
+/// Largest Ricci component relative to the largest Riemann component. The
+/// vacuum Einstein equation is `R_σν = 0`.
+#[allow(clippy::needless_range_loop)]
+fn ricci_relative(bg: Background, x: [f64; 4]) -> f64 {
+    let r = riemann(bg, x, false);
+    let mut ricci = 0.0_f64;
+    let mut scale = 0.0_f64;
+    for sgm in 0..4 {
+        for nu in 0..4 {
+            let trace: f64 = (0..4).map(|rho| r[rho][sgm][rho][nu]).sum();
+            ricci = ricci.max(trace.abs());
+            for rho in 0..4 {
+                for mu in 0..4 {
+                    scale = scale.max(r[rho][sgm][mu][nu].abs());
+                }
+            }
+        }
+    }
+    ricci / scale
+}
+
+/// Finite-difference tolerance for "this is Schwarzschild's curvature".
+const CURVATURE_ANCHOR_TOL: f64 = 1e-3;
+
 /// Outcome of the Bianchi computation over the domain samples.
 pub(crate) struct BianchiCheck {
     /// Max Bianchi residual over the samples.
@@ -429,6 +493,21 @@ pub(crate) struct BianchiCheck {
     pub kretschmann_rel_dev: f64,
     /// Number of domain samples.
     pub n_samples: usize,
+    /// Largest Ricci component relative to Riemann (vacuum: 0).
+    pub ricci_rel: f64,
+    /// Largest `|r(1 − f)/2 − 1|`.
+    pub mass_dev: f64,
+}
+
+impl BianchiCheck {
+    /// The cyclic identity holds for the curvature of *any* metric, so it
+    /// says something about Schwarzschild only if this is Schwarzschild's
+    /// tensor: Ricci-flat, `K = 48/r⁶`, and enclosing positive mass `M`.
+    pub(crate) fn is_schwarzschild(&self) -> bool {
+        self.ricci_rel < CURVATURE_ANCHOR_TOL
+            && self.kretschmann_rel_dev < CURVATURE_ANCHOR_TOL
+            && self.mass_dev < 1e-12
+    }
 }
 
 /// Check the first Bianchi identity over `[r_min_m, 10M]` in the given
@@ -436,29 +515,39 @@ pub(crate) struct BianchiCheck {
 /// [`domain_refused`] applies. Tensorial: unlike the reciprocal
 /// identity, this holds in both charts, including through the EF
 /// horizon.
-pub(crate) fn schwarzschild_bianchi(chart: Chart, r_min_m: f64) -> Option<BianchiCheck> {
-    if domain_refused(chart, r_min_m) {
+pub(crate) fn schwarzschild_bianchi(
+    bg: impl Into<Background>,
+    r_min_m: f64,
+) -> Option<BianchiCheck> {
+    let bg = bg.into();
+    if domain_refused(bg.chart, r_min_m) {
         return None;
     }
     let mut max_residual = 0.0_f64;
     let mut kretschmann_rel_dev = 0.0_f64;
+    let mut ricci_rel = 0.0_f64;
+    let mut mass_dev = 0.0_f64;
     for i in 0..RECIPROCAL_SAMPLES {
         let r =
             r_min_m + (EXTERIOR_R_MAX_M - r_min_m) * (i as f64) / ((RECIPROCAL_SAMPLES - 1) as f64);
         let x = [0.0, r, PROBE_THETA, PROBE_PHI];
-        max_residual = max_residual.max(bianchi_residual(chart, x, false));
-        let k = kretschmann(chart, x);
+        max_residual = max_residual.max(bianchi_residual(bg, x, false));
+        ricci_rel = ricci_rel.max(ricci_relative(bg, x));
+        mass_dev = mass_dev.max((enclosed_mass(bg.lapse, r) - 1.0).abs());
+        let k = kretschmann(bg, x);
         kretschmann_rel_dev =
             kretschmann_rel_dev.max((k - 48.0 / r.powi(6)).abs() / (48.0 / r.powi(6)));
     }
     Some(BianchiCheck {
         max_residual,
         kretschmann_rel_dev,
+        ricci_rel,
+        mass_dev,
         n_samples: RECIPROCAL_SAMPLES,
     })
 }
 
-const ARCSEC_PER_RAD: f64 = 180.0 / PI * 3600.0;
+pub(crate) const ARCSEC_PER_RAD: f64 = 180.0 / PI * 3600.0;
 /// Default RK4 steps for grazing light (`h = π/(2n)`).
 pub(crate) const DEFAULT_LIGHT_STEPS: usize = 80_000;
 /// Default RK4 steps for Mercury (`h = 2π/n`).
@@ -757,6 +846,9 @@ fn eddington_rel_band() -> Interval {
     Interval::new(Ratio::new(-3, 100), Ratio::new(3, 100))
 }
 
+/// Half-width of [`mercury_abs_band`], in arcseconds per century.
+pub(crate) const MERCURY_BAND_ARCSEC: f64 = 1.5;
+
 fn mercury_abs_band() -> Interval {
     Interval::new(Ratio::new(-3, 2), Ratio::new(3, 2))
 }
@@ -788,15 +880,26 @@ fn solar_error_budget_evidence(n_light: usize, n_mercury: usize) -> Vec<String> 
     ]
 }
 
+/// The RK4 integral and the first-order closed form are two routes to the same
+/// number. In the solar system they differ at relative order `GM/(c²R)`.
+fn closed_form_agrees(integral: f64, closed_form: f64) -> bool {
+    (integral / closed_form - 1.0).abs() < 1e-3
+}
+
 fn decide_truncation_residual(
     claim: &Claim,
     relation: ResidualRelation,
     residual: Interval,
+    closed_form_agrees: bool,
     hold_summary: impl Into<String>,
     fail_summary: impl Into<String>,
     evidence: impl IntoIterator<Item = String>,
 ) -> Verdict {
     let v = match relation {
+        ResidualRelation::Contained if !closed_form_agrees => Verdict::undecidable(
+            claim,
+            "the integral and its closed form disagree, so neither is evidence",
+        ),
         ResidualRelation::Contained => Verdict::holds(claim, hold_summary),
         ResidualRelation::Disjoint => Verdict::fails(claim, fail_summary),
         ResidualRelation::OverlapsWithoutContainment => Verdict::undecidable(
@@ -989,6 +1092,7 @@ pub(crate) fn eval_solar_with_steps(
                 claim,
                 relation,
                 residual,
+                closed_form_agrees(delta, analytic_four_gm_arcsec()),
                 "grazing solar deflection is 1.75″ (Eddington / Schwarzschild)",
                 "grazing deflection is not 1.75″ (Newtonian / 1911 half-angle)",
                 evidence,
@@ -1016,6 +1120,7 @@ pub(crate) fn eval_solar_with_steps(
                 claim,
                 relation,
                 residual,
+                closed_form_agrees(extra, analytic),
                 "Mercury's extra perihelion is 43″ per century",
                 "inverse-square ellipses do not precess; the 43″ remainder is missing",
                 evidence,
@@ -1373,6 +1478,44 @@ mod tests {
                 assert!(rel < 1e-4, "{chart:?} r = {r}: K = {k} (rel {rel:.1e})");
             }
         }
+    }
+
+    #[test]
+    fn schwarzschild_checks_reject_other_metrics() {
+        // g_tt·g_rr = −1 and the Bianchi identity hold for every one of these
+        // metrics. The anchors have to notice that they are not Schwarzschild.
+        type Lapse = fn(f64) -> f64;
+        let wrong: [(&str, Lapse); 5] = [
+            ("flat space", |_| 1.0),
+            ("negative mass", |r| 1.0 + 2.0 / r),
+            ("half mass", |r| 1.0 - 1.0 / r),
+            ("charged", |r| 1.0 - 2.0 / r + 0.25 / (r * r)),
+            ("de Sitter", |r| 1.0 - 0.001 * r * r),
+        ];
+        for chart in [Chart::Schwarzschild, Chart::EddingtonFinkelstein] {
+            let live = schwarzschild_bianchi(chart, 3.0).unwrap();
+            assert!(live.is_schwarzschild(), "{chart:?}: {:?}", live.ricci_rel);
+            for (name, lapse) in wrong {
+                let bg = Background { chart, lapse };
+                let b = schwarzschild_bianchi(bg, 3.0).unwrap();
+                assert!(b.max_residual < 1e-9, "{name}: the identity itself holds");
+                assert!(!b.is_schwarzschild(), "{chart:?} {name} was accepted");
+                let r = schwarzschild_reciprocal(bg, 3.0).unwrap();
+                assert!(r.max_dev < 1e-12, "{name}: the product itself holds");
+                assert!(r.mass_dev > 1e-3, "{chart:?} {name} was accepted");
+            }
+        }
+    }
+
+    #[test]
+    fn closed_form_check_rejects_a_wrong_prefactor() {
+        let gr = solar_deflection_arcsec(true);
+        assert!(closed_form_agrees(gr, analytic_four_gm_arcsec()));
+        assert!(!closed_form_agrees(gr, analytic_two_gm_arcsec()));
+        let mercury = mercury_arcsec_per_century(true);
+        let closed = mercury_analytic_arcsec_per_century();
+        assert!(closed_form_agrees(mercury, closed));
+        assert!(!closed_form_agrees(mercury, closed * 1.01));
     }
 
     #[test]
