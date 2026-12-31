@@ -663,6 +663,9 @@ impl Theory for EinsteinSolid {
             self.cv_over_3nk_at(self.temperature_k)
         )
     }
+    fn statement_knobs(&self) -> Option<&'static [&'static str]> {
+        Some(&[])
+    }
     fn claims(&self) -> Vec<Claim> {
         let mut dulong = Claim::new(
             DULONG_PETIT,

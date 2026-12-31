@@ -189,6 +189,30 @@ fn parse(args: &[String]) -> Result<Command, String> {
                 axes,
             })
         }
+        "bulk" => {
+            let (theory, rest) = args[1..].split_first().ok_or_else(usage)?;
+            let (mut claims, mut axes, mut variants) = (Vec::new(), Vec::new(), false);
+            for arg in rest {
+                match arg.split_once('=') {
+                    Some((knob, values)) => axes.push(physis_agent::bulk::BulkAxis {
+                        knob: knob.into(),
+                        values: values.into(),
+                    }),
+                    None if arg == "--variants" => variants = true,
+                    None if arg.starts_with('-') => return Err(usage()),
+                    None => claims.push(arg.clone()),
+                }
+            }
+            if axes.is_empty() {
+                return Err(usage());
+            }
+            Ok(Command::Bulk {
+                theory: theory.clone(),
+                claims,
+                axes,
+                variants,
+            })
+        }
         "sweep" => {
             if args.len() < 4 {
                 return Err(usage());
@@ -338,6 +362,7 @@ USAGE:
     physis falsify <claim-id>
     physis sweep <theory> <knob> <v1,v2,...>
     physis conditions <theory> <claim> <knob=v1,v2,...> [...]
+    physis bulk <theory> [claim-id ...] <knob=v1,v2|lo..hi|lo..hi/n|log:lo..hi/n|all> [...] [--variants]
     physis branch <name>
     physis checkout <name>
     physis compare <theory-a> <theory-b>
@@ -379,6 +404,28 @@ mod tests {
 
     fn argv(words: &[&str]) -> Vec<String> {
         words.iter().map(|w| w.to_string()).collect()
+    }
+
+    #[test]
+    fn parse_bulk_separates_claims_axes_and_variants() {
+        match parse(&argv(&["bulk", "t", "a.b", "k=0..1/9", "--variants"])) {
+            Ok(Command::Bulk {
+                theory,
+                claims,
+                axes,
+                variants: true,
+            }) => {
+                assert_eq!((theory.as_str(), claims), ("t", vec!["a.b".to_string()]));
+                assert_eq!(
+                    (axes[0].knob.as_str(), axes[0].values.as_str()),
+                    ("k", "0..1/9")
+                );
+            }
+            other => panic!("unexpected parse: {other:?}"),
+        }
+        assert!(parse(&argv(&["bulk"])).is_err());
+        assert!(parse(&argv(&["bulk", "t", "a.b"])).is_err());
+        assert!(parse(&argv(&["bulk", "t", "k=1", "--variant"])).is_err());
     }
 
     #[test]

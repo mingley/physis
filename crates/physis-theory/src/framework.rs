@@ -22,6 +22,13 @@ pub trait Theory: Knobbed + Send + Sync {
     fn note(&self) -> String {
         self.world().map(|w| w.note).unwrap_or_default()
     }
+    /// Knobs that can change what [`Self::claims`] returns, when known.
+    /// Default `None`: unknown, so a bulk sweep rebuilds every claim at
+    /// every point. Listing too few knobs is a bug, and the bulk sweep
+    /// tests check each list.
+    fn statement_knobs(&self) -> Option<&'static [&'static str]> {
+        None
+    }
     /// Claims this theory is willing to be judged on.
     fn claims(&self) -> Vec<Claim>;
     /// Evaluate one claim against current knobs.

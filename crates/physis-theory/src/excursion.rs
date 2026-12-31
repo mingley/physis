@@ -214,6 +214,9 @@ impl Theory for ExcursionNetwork {
         self.observe().summary()
     }
 
+    fn statement_knobs(&self) -> Option<&'static [&'static str]> {
+        Some(&[])
+    }
     fn claims(&self) -> Vec<Claim> {
         let domain = DomainOfValidity::new(
             vec!["finite stationary reciprocal CTMC, singleton on state".into()],

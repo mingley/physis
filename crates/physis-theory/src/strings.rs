@@ -770,6 +770,9 @@ impl Theory for StringTheory {
         Some(self.build_world())
     }
 
+    fn statement_knobs(&self) -> Option<&'static [&'static str]> {
+        Some(&["kind"])
+    }
     fn claims(&self) -> Vec<Claim> {
         let mut anomaly = claims::c(
             claims::ANOMALY_CANCELLATION,

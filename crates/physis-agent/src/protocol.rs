@@ -1,5 +1,6 @@
 //! Commands an agent can issue, and responses the lab returns.
 
+use crate::bulk::{BulkAxis, BulkReport};
 use crate::conditions::{ConditionAxis, ConditionGrid};
 use physis_theory::{ExperimentReport, VerdictDiff};
 use serde::{Deserialize, Serialize};
@@ -83,6 +84,19 @@ pub enum Command {
         claim: String,
         /// Ordered knobs and their candidate values.
         axes: Vec<ConditionAxis>,
+    },
+    /// Stream a large knob grid across cores and keep state counts and
+    /// re-evaluated counterexamples. Read-only.
+    Bulk {
+        /// Theory id.
+        theory: String,
+        /// Claims to evaluate; empty means all of them.
+        claims: Vec<String>,
+        /// Knobs and their value ranges.
+        axes: Vec<BulkAxis>,
+        /// Also sweep every structural mutation of the encoding.
+        #[serde(default)]
+        variants: bool,
     },
     /// Evaluate a knob at many values; report verdict diffs.
     Sweep {
@@ -265,6 +279,7 @@ impl Command {
             Command::Prove { .. } => "prove",
             Command::Falsify { .. } => "falsify",
             Command::Conditions { .. } => "conditions",
+            Command::Bulk { .. } => "bulk",
             Command::Sweep { .. } => "sweep",
             Command::Branch { .. } => "branch",
             Command::Checkout { .. } => "checkout",
@@ -311,6 +326,9 @@ pub enum Response {
         /// Finite condition grid, including controls and rejected points.
         #[serde(skip_serializing_if = "Option::is_none")]
         conditions: Option<Box<ConditionGrid>>,
+        /// Bulk sweep tallies and counterexamples.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        bulk: Option<Box<BulkReport>>,
     },
     /// Failure.
     Err {
@@ -327,6 +345,7 @@ impl Response {
             report: None,
             diffs: None,
             conditions: None,
+            bulk: None,
         }
     }
 

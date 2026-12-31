@@ -530,6 +530,9 @@ impl Theory for StandardModel {
         })
     }
 
+    fn statement_knobs(&self) -> Option<&'static [&'static str]> {
+        Some(&[])
+    }
     fn claims(&self) -> Vec<Claim> {
         vec![
             claims::c(

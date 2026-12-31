@@ -486,6 +486,9 @@ impl Theory for WilsonU1 {
             ),
         })
     }
+    fn statement_knobs(&self) -> Option<&'static [&'static str]> {
+        Some(&[])
+    }
     fn claims(&self) -> Vec<Claim> {
         vec![
             Claim::new(
@@ -867,6 +870,9 @@ impl Theory for WilsonSun {
                 self.n, self.sites_per_side, self.dimension, self.beta
             ),
         })
+    }
+    fn statement_knobs(&self) -> Option<&'static [&'static str]> {
+        Some(&[])
     }
     fn claims(&self) -> Vec<Claim> {
         vec![

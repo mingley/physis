@@ -5,6 +5,8 @@
 //! for encodings that have not yet listed every physical hypothesis; they
 //! are not a licence to treat those encodings as axiom-free.
 
+use std::sync::OnceLock;
+
 use serde::{Deserialize, Serialize};
 
 use crate::artifact::ArtifactId;
@@ -56,7 +58,15 @@ impl AssumptionSet {
     ///
     /// This is *not* an empty assumption set. It records that Level-2
     /// execution is the current assurance, not a kernel proof.
+    ///
+    /// The value is constant, so its canonical listing is hashed once per
+    /// process. Every [`crate::claim::Claim::new`] starts from it.
     pub fn encoding_internal() -> Self {
+        static DEFAULT: OnceLock<AssumptionSet> = OnceLock::new();
+        DEFAULT.get_or_init(Self::build_encoding_internal).clone()
+    }
+
+    fn build_encoding_internal() -> Self {
         Self::new(vec![Assumption {
             id: "encoding-is-the-model".into(),
             statement: "The claim is judged against this theory's encoded \
@@ -112,7 +122,13 @@ impl DomainOfValidity {
     }
 
     /// Placeholder: validity is “whatever the current knobs encode.”
+    /// Constant, so hashed once per process.
     pub fn encoding_wide() -> Self {
+        static DEFAULT: OnceLock<DomainOfValidity> = OnceLock::new();
+        DEFAULT.get_or_init(Self::build_encoding_wide).clone()
+    }
+
+    fn build_encoding_wide() -> Self {
         Self::new(
             vec![],
             vec!["evaluated at the theory's current knobs".into()],
@@ -156,6 +172,18 @@ mod tests {
         });
         let b = AssumptionSet::new(items);
         assert_ne!(a.id, b.id);
+    }
+
+    #[test]
+    fn shared_defaults_equal_a_fresh_build() {
+        assert_eq!(
+            AssumptionSet::encoding_internal(),
+            AssumptionSet::build_encoding_internal()
+        );
+        assert_eq!(
+            DomainOfValidity::encoding_wide(),
+            DomainOfValidity::build_encoding_wide()
+        );
     }
 
     #[test]

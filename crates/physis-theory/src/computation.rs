@@ -384,6 +384,9 @@ impl Theory for CombinationalCircuit {
             }
         )
     }
+    fn statement_knobs(&self) -> Option<&'static [&'static str]> {
+        Some(&[])
+    }
     fn claims(&self) -> Vec<Claim> {
         let mut c: Vec<Claim> = comp_claims()
             .into_iter()
@@ -675,6 +678,9 @@ impl Theory for TuringMachine {
                 "finite"
             }
         )
+    }
+    fn statement_knobs(&self) -> Option<&'static [&'static str]> {
+        Some(&[])
     }
     fn claims(&self) -> Vec<Claim> {
         comp_claims()
@@ -1089,6 +1095,9 @@ impl Theory for LandauerEngine {
                 "irreversible"
             }
         )
+    }
+    fn statement_knobs(&self) -> Option<&'static [&'static str]> {
+        Some(&[])
     }
     fn claims(&self) -> Vec<Claim> {
         vec![

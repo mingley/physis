@@ -258,6 +258,9 @@ impl Theory for Su5Gut {
             ),
         })
     }
+    fn statement_knobs(&self) -> Option<&'static [&'static str]> {
+        Some(&[])
+    }
     fn claims(&self) -> Vec<Claim> {
         vec![
             Claim::new(

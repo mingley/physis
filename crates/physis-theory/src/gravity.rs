@@ -34,7 +34,9 @@
 //! `set general-relativity dim 5` still makes the 4D solar tests
 //! inapplicable.
 
+use std::collections::BTreeMap;
 use std::f64::consts::{FRAC_PI_2, PI};
+use std::sync::Mutex;
 
 use physis_core::assumption::DomainOfValidity;
 use physis_core::claim::{Claim, ClaimClass, Verdict};
@@ -676,7 +678,26 @@ pub fn solar_deflection_rad(gr: bool) -> f64 {
 }
 
 fn solar_deflection_rad_n(gr: bool, n: usize) -> f64 {
-    light_deflection_rad(solar_m().value(), solar_radius().value(), gr, n)
+    static MEMO: SolarMemo = Mutex::new(BTreeMap::new());
+    memoized(&MEMO, gr, n, || {
+        light_deflection_rad(solar_m().value(), solar_radius().value(), gr, n)
+    })
+}
+
+/// Solar integrals already computed in this process, by `(gr, steps)`.
+type SolarMemo = Mutex<BTreeMap<(bool, usize), f64>>;
+
+/// The Sun and Mercury inputs are constants, so `(gr, steps)` determines
+/// each integral. A sweep over other knobs would otherwise repeat it.
+/// The lock is not held while integrating: a race recomputes equal bits.
+fn memoized(memo: &SolarMemo, gr: bool, n: usize, integrate: impl FnOnce() -> f64) -> f64 {
+    let lock = || memo.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    if let Some(&value) = lock().get(&(gr, n)) {
+        return value;
+    }
+    let value = integrate();
+    lock().insert((gr, n), value);
+    value
 }
 
 /// Grazing solar deflection in arcseconds at the default light step count.
@@ -695,10 +716,14 @@ pub fn mercury_arcsec_per_century(gr: bool) -> f64 {
 }
 
 fn mercury_arcsec_per_century_n(gr: bool, n: usize) -> f64 {
-    let m = solar_m().value();
-    let a = mercury_semi_major().value();
-    let e = mercury_eccentricity().value();
-    perihelion_advance_rad(m, a, e, gr, n) * mercury_orbits_per_century() * ARCSEC_PER_RAD
+    static MEMO: SolarMemo = Mutex::new(BTreeMap::new());
+    let per_orbit = memoized(&MEMO, gr, n, || {
+        let m = solar_m().value();
+        let a = mercury_semi_major().value();
+        let e = mercury_eccentricity().value();
+        perihelion_advance_rad(m, a, e, gr, n)
+    });
+    per_orbit * mercury_orbits_per_century() * ARCSEC_PER_RAD
 }
 
 /// Analytic GR perihelion: `6π GM / (c² a (1−e²))` per orbit, in arcsec/century.
@@ -1165,6 +1190,9 @@ impl Theory for NewtonianGravity {
             },
         })
     }
+    fn statement_knobs(&self) -> Option<&'static [&'static str]> {
+        Some(&[])
+    }
     fn claims(&self) -> Vec<Claim> {
         solar_claims()
             .into_iter()
@@ -1388,6 +1416,30 @@ mod tests {
             bianchi_residual(Chart::Schwarzschild, x, true) > 1e-3,
             "sign-flipped Bianchi residual must not vanish"
         );
+    }
+
+    #[test]
+    fn memoized_solar_integrals_keep_theory_and_step_count_apart() {
+        for gr in [false, true] {
+            for n in [64, 1000] {
+                let light = light_deflection_rad(solar_m().value(), solar_radius().value(), gr, n);
+                let orbit = perihelion_advance_rad(
+                    solar_m().value(),
+                    mercury_semi_major().value(),
+                    mercury_eccentricity().value(),
+                    gr,
+                    n,
+                ) * mercury_orbits_per_century()
+                    * ARCSEC_PER_RAD;
+                for _ in 0..2 {
+                    assert_eq!(solar_deflection_rad_n(gr, n).to_bits(), light.to_bits());
+                    assert_eq!(
+                        mercury_arcsec_per_century_n(gr, n).to_bits(),
+                        orbit.to_bits()
+                    );
+                }
+            }
+        }
     }
 
     #[test]

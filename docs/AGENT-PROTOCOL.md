@@ -17,6 +17,7 @@ cargo run -p physis -- run type-iib
 cargo run -p physis -- set type-iib total_dim 9
 cargo run -p physis -- hypothesize type-iib
 cargo run -p physis -- conditions excursion-counts excursion.floor-attained second_mean_jumps=1 second_winding_quarters=-2,2
+cargo run --release -p physis -- bulk type-iib total_dim=all observed_dim=all flux_bits=0..199
 cargo run -p physis -- evidence predictivity.unique-vacuum
 cargo run -p physis -- experiment string-critique
 cargo run -p physis -- score heterotic-e8e8

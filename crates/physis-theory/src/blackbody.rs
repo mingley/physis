@@ -639,6 +639,9 @@ impl Theory for Blackbody {
             self.cutoff_hz
         )))
     }
+    fn statement_knobs(&self) -> Option<&'static [&'static str]> {
+        Some(&[])
+    }
     fn claims(&self) -> Vec<Claim> {
         vec![
             Claim::new(
