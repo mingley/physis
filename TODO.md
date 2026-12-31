@@ -75,11 +75,13 @@ sampled residual rises from `2.2e-12` to `0.9001`. A transverse wave at
 the massive frequency passes the same stencil.
 [Equation and controls](specs/008-electromagnetism.md#transverse-plane-wave)
 
-**GUT weak-angle source check.** The PDG 2024 all-data row now fixes the
-fit centre and uncertainty. The one-loop MSSM strong-coupling enclosure
-misses the comparison interval by `0.00000222`. The size of the shift
-from threshold corrections relative to this gap is still unquantified here.
-[Source, numerical controls and reproduction commands](specs/013-grand-unification.md#pdg-2024-weak-angle-input)
+**GUT threshold check completed.** Unknown masses move the MSSM
+strong-coupling prediction far more than the one-loop miss, so that cell
+is now `undecidable`. Minimal SU(5) stays excluded across the declared
+mass box. The miss is `0.00028`; the earlier `0.00000222` came from an
+overstated input range. Finite superpartner corrections and three-loop
+terms are still unbounded.
+[Scan, assumptions and bounds](specs/013-grand-unification.md#thresholds-and-two-loop-running-what-the-miss-means)
 
 ## Physics and language: deepen, do not collect examples
 

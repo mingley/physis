@@ -4415,19 +4415,19 @@ mod tests {
                 .iter()
                 .any(|d| d.claim == "gut.coupling-unification-interval"
                     && d.from == VerdictKind::Fails
-                    && d.to == VerdictKind::Fails
-                    && d.to_empirical.as_deref() == Some("excluded")),
-            "expected both one-loop strong-coupling intervals to miss the data: {diffs:?}"
+                    && d.to == VerdictKind::Undecidable
+                    && d.to_empirical.as_deref() == Some("inconclusive")),
+            "expected coupling-unification-interval Fails→Undecidable: {diffs:?}"
         );
         assert!(
             diffs
                 .iter()
                 .any(|d| d.claim == "gut.inverse-alpha-em-mz-interval"
                     && d.from == VerdictKind::Fails
-                    && d.to == VerdictKind::Fails
+                    && d.to == VerdictKind::Undecidable
                     && d.from_empirical.as_deref() == Some("excluded")
-                    && d.to_empirical.as_deref() == Some("excluded")),
-            "expected inverse-alpha-em-mz-interval to stay excluded, got {diffs:?}"
+                    && d.to_empirical.as_deref() == Some("inconclusive")),
+            "expected inverse-alpha-em-mz-interval Fails→Undecidable, got {diffs:?}"
         );
         assert!(
             diffs.iter().any(|d| d.claim == "gut.proton-lifetime-sk"
@@ -4536,15 +4536,15 @@ mod tests {
             .to_string();
         assert!(after.contains("gut.weinberg-angle-mz-interval"), "{after}");
         assert!(
-            !after.contains("gut.coupling-unification-interval"),
+            after.contains("gut.coupling-unification-interval"),
             "{after}"
         );
         assert!(
-            !after.contains("gut.inverse-alpha-em-mz-interval"),
-            "one-loop inv-alpha-em stays excluded under MSSM, not too coarse: {after}"
+            after.contains("gut.inverse-alpha-em-mz-interval"),
+            "unknown masses leave inv-alpha-em undecided under MSSM: {after}"
         );
         assert!(
-            after.lines().any(|line| line.trim() == "count 1"),
+            after.lines().any(|line| line.trim() == "count 3"),
             "{after}"
         );
 
@@ -4556,8 +4556,7 @@ mod tests {
             "{gaps}"
         );
         assert!(
-            !gaps
-                .lines()
+            gaps.lines()
                 .any(|l| l.contains("gut.coupling-unification-interval")
                     && l.contains("tighter-enclosure")),
             "{gaps}"
@@ -12739,10 +12738,10 @@ mod tests {
         );
         assert_eq!(
             mz_id.to_hex(),
-            "abb134fa6d8b112c92c0dfbefb789a4446cbed54aaeb83528658bd65d2b1ace3"
+            "b3f4c8be3c2ef7be8f31ff9f446e6cdb01dfa5549bcc02fde77a1d5cd3825982"
         );
         assert!(
-            mz.contains("c017e0a4ecc0131928df53903defcbb45c3b92cb290b16d329a40baa81747270"),
+            mz.contains("a245f5a86fe6423206f5e71287b7c086e860e488d0991753f7e479d0ab089dd0"),
             "GQW interval FormalClaim identity must stay pinned: {mz}"
         );
 
@@ -12770,15 +12769,15 @@ mod tests {
         );
         assert_ne!(
             a3_id.to_hex(),
-            "abb134fa6d8b112c92c0dfbefb789a4446cbed54aaeb83528658bd65d2b1ace3",
+            "b3f4c8be3c2ef7be8f31ff9f446e6cdb01dfa5549bcc02fde77a1d5cd3825982",
             "α_3 interval certificate is not the GQW interval pin"
         );
         assert_eq!(
             a3_id.to_hex(),
-            "22d82c4e7d8185bb22ae7def8d01237908f7d42bf613ee8511b0c2d50341957e"
+            "d0dd482e2f808444eebe46e8a69d68f97bb268b644ed605e60cdec144542a331"
         );
         assert!(
-            a3.contains("11b15a7f8fbfaab08c38b773cfaac930a13e0d77b021194a7c07676a083e8825"),
+            a3.contains("841e67ef4982da0320a7a95900b9f03644a3b7f9afd8a7cf146f4261cc558b0c"),
             "α_3 interval FormalClaim identity must stay pinned: {a3}"
         );
 
@@ -12806,20 +12805,20 @@ mod tests {
         );
         assert_ne!(
             invem_id.to_hex(),
-            "abb134fa6d8b112c92c0dfbefb789a4446cbed54aaeb83528658bd65d2b1ace3",
+            "b3f4c8be3c2ef7be8f31ff9f446e6cdb01dfa5549bcc02fde77a1d5cd3825982",
             "inv-alpha-em interval certificate is not the GQW interval pin"
         );
         assert_ne!(
             invem_id.to_hex(),
-            "22d82c4e7d8185bb22ae7def8d01237908f7d42bf613ee8511b0c2d50341957e",
+            "d0dd482e2f808444eebe46e8a69d68f97bb268b644ed605e60cdec144542a331",
             "inv-alpha-em interval certificate is not the α_3 interval pin"
         );
         assert_eq!(
             invem_id.to_hex(),
-            "86a7ad600bf3894481a6f7a877227b50d5217a7e153298ec1bd088895abd45b3"
+            "403baab0aa917bf6b98820c97abd6d1c5bcf8a833aa63e59ddb854e690e14a52"
         );
         assert!(
-            invem.contains("cdee77621ca682a565cb75b277f5c583fd6dc179dccd3c523dc3d63375149f8a"),
+            invem.contains("bb0f6a71ec4896d8fe3156edf1f5d370324c29be5543eb47aee4c7c74a16eb47"),
             "inv-alpha-em interval FormalClaim identity must stay pinned: {invem}"
         );
 

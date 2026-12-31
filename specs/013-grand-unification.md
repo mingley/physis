@@ -39,10 +39,10 @@ empirically refuted — exactly the epistemic honesty the project is built on.
 | `gut.charge-quantization` | `Tr Q = 0` over the multiplet forces quantized charge | **executed** (`ΣY`, already the grav anomaly; not a second P3N) |
 | `gut.weinberg-angle` | `sin²θ_W = 3/8` at unification | **exact Ratio** / P3N, not GQW at `M_Z`. Domain: unification-scale |
 | `gut.weinberg-angle-mz` | GQW running of that 3/8 down to `M_Z` matches 0.231 | **computed** (one-loop RGE), knob-sensitive, `heuristic`. Domain: `M_Z` |
-| `gut.weinberg-angle-mz-interval` | the same one-loop *algebraic* centre, enclosed by sourced PDG 2022 `α_s` / `α_em⁻¹` one-sigma hulls, vs the PDG mixing-angle hull **and** the exact Gaussian NLL of that centre rounded to PDG `10^{-5}` vs PDG σ | **empirical receipt** (interval-subset) plus **statistical computed** (not P3N). Minimal SU(5) **excluded**; one-loop MSSM **inconclusive** (the input-σ hull partly overlaps the all-data fit interval). MSSM has the smaller NLL. The heuristic 3% cell can still hold. Super-K is not this Gaussian. Not GUT-scale `3/8`. Domain: `M_Z` |
+| `gut.weinberg-angle-mz-interval` | `sin²θ_W(M_Z)` from PDG 2022 `α_s` and `α_em⁻¹`, one-loop input range widened by the [two-loop and threshold envelope](#thresholds-and-two-loop-running-what-the-miss-means), vs the PDG 2024 fit | **empirical receipt** (interval-subset) plus **statistical computed** NLL of the one-loop centre (not P3N). Minimal SU(5) **excluded** over the whole declared box; MSSM **inconclusive**, because its unknown masses move the prediction further than the one-loop miss. Not GUT-scale `3/8`. Domain: `M_Z` |
 | `gut.coupling-unification` | the three couplings meet at one scale | **computed** (one-loop RGE), knob-sensitive |
-| `gut.coupling-unification-interval` | the same one-loop *algebraic* `α_3(M_Z)` centre, enclosed by sourced PDG 2024 `sin²θ_W` / PDG 2022 `α_em⁻¹` one-sigma hulls, vs the PDG `α_s` hull **and** the exact Gaussian NLL of that centre rounded to PDG `10^{-4}` vs PDG σ | **empirical receipt** (interval-subset) plus **statistical computed** (not P3N). Both one-loop predictions lie below the PDG one-sigma `α_s` interval. Complementary to GQW (predicts `α_3` from the mixing angle, not the mixing angle from `α_s`). The heuristic 3% cell can still hold. Not GUT-scale `3/8`. Domain: `M_Z` |
-| `gut.inverse-alpha-em-mz-interval` | the same one-loop *algebraic* `α_em⁻¹(M_Z)` centre, enclosed by sourced PDG 2024 `sin²θ_W` / PDG 2022 `α_s` one-sigma hulls, vs the PDG `α_em⁻¹` hull **and** the exact Gaussian NLL of that centre rounded to PDG `10^{-3}` vs PDG σ | **empirical receipt** (interval-subset) plus **statistical computed** (not P3N). Minimal SU(5) **excluded**; one-loop MSSM **excluded** (input-σ hull is disjoint from the tight PDG `α_em⁻¹` hull). Complementary to GQW and `α_3` (predicts `α_em⁻¹` from `α_s` and the mixing angle). The heuristic 3% `α_3` cell can still hold. Not GUT-scale `3/8`. Domain: `M_Z` |
+| `gut.coupling-unification-interval` | `α_s(M_Z)` from PDG 2024 `sin²θ_W` and PDG 2022 `α_em⁻¹`, widened the same way, vs PDG 2022 `α_s` | **empirical receipt** (interval-subset) plus **statistical computed** NLL of the one-loop centre (not P3N). Minimal SU(5) **excluded** over the whole declared box; MSSM **inconclusive**, because its unknown masses move the prediction further than the one-loop miss. Not GUT-scale `3/8`. Domain: `M_Z` |
+| `gut.inverse-alpha-em-mz-interval` | `α_em⁻¹(M_Z)` from PDG 2024 `sin²θ_W` and PDG 2022 `α_s`, widened the same way, vs PDG 2022 `α_em⁻¹` | **empirical receipt** (interval-subset) plus **statistical computed** NLL of the one-loop centre (not P3N). Minimal SU(5) **excluded** over the whole declared box; MSSM **inconclusive**, because its unknown masses move the prediction further than the one-loop miss. Not GUT-scale `3/8`. Domain: `M_Z` |
 | `gut.proton-decay-viable` | predicted `τ_p` consistent with experiment | knob-sensitive (tied to computed `M_GUT`), `heuristic` |
 | `gut.proton-lifetime-sk` | dim-6 `τ/B(p→e+π0)` from `M_GUT^4` vs Super-Kamiokande **dataset** | **empirical receipt**. Takenaka et al. Phys. Rev. D 102, 112011 (2020), 90% CL `> 2.4×10³⁴ yr`. Minimal SU(5) **excluded**; MSSM dim-6 **compatible**. Decade envelope for missing matrix elements. Not P3N, not dim-5, not `p→μ+π0`. Domain: `p→e+π0` / dim-6 / Super-K 90% CL. |
 
@@ -98,35 +98,105 @@ computed. The low SM `M_GUT` is also what feeds `gut.proton-decay-viable`: the
 dimension-6 rate scales as `M_GUT⁻⁴`, so a low scale means a short, excluded
 lifetime.
 
-`gut.coupling-unification-interval` is the empirical sibling: the same
-one-loop algebraic centre (a π-free `Ratio` of recorded PDG `α_em⁻¹` and
-`sin²θ_W`) enclosed by the sourced PDG 2024 mixing-angle hull and the
-PDG 2022 `α_em⁻¹` hull, compared to the registered PDG `α_s(M_Z)` hull
-under the interval-subset rule, **and** the exact Gaussian NLL of that
-centre rounded to four decimal places versus the PDG σ. Complementary
-to GQW, which uses `α_s` to predict the mixing angle. Compatible means
-the prediction lies inside the data. Both one-loop enclosures fall below
-the PDG interval. For the MSSM the upper endpoint is
-`1750000000/14957548497 ≈ 0.1169977821`, about `0.00000222` below the
-PDG lower endpoint of `0.1170`. The lab therefore reports `excluded`
-under its one-sigma rule. Holding the prediction fixed, the two
-intervals first touch at a data half-width of `1.00246432σ`
-(`(0.1179 − upper endpoint) / 0.0009`). This comparison accounts for
-the listed input uncertainties only. Threshold corrections and
-higher-loop terms can shift the prediction. The separate 3% heuristic
-still holds for the MSSM.
+`gut.coupling-unification-interval` and
+`gut.inverse-alpha-em-mz-interval` are the empirical siblings. They solve
+the same relation as GQW for `α_s` and for `α_em⁻¹`, and are judged by the
+rule in the next section.
 
-`gut.inverse-alpha-em-mz-interval` is the third vertex: the same
-one-loop algebraic centre (a π-free `Ratio` of recorded PDG `α_s` and
-`sin²θ_W`) enclosed by the sourced PDG 2024 mixing-angle hull and the
-PDG 2022 `α_s` hull, compared to the registered PDG `α_em⁻¹(M_Z)` hull
-under the interval-subset rule, **and** the exact Gaussian NLL of that
-centre rounded to three decimal places versus the PDG σ. Complementary
-to GQW and `α_3`. Compatible means the prediction lies inside the data.
-Minimal SU(5) is **excluded**. One-loop MSSM is still **excluded**: the
-input-σ image of `α_em⁻¹` stays disjoint from the tight PDG hull, while
-the heuristic 3% `α_3` cell can still **hold**. Not P3N, not GUT-scale
-`3/8`.
+## Thresholds and two-loop running: what the miss means
+
+The three interval cells are one relation solved for three different
+couplings. For the MSSM it reads
+
+```text
+α_3⁻¹(M_Z) = α_em⁻¹(M_Z) · (15 sin²θ_W − 3)/7 + S
+```
+
+`S = 0` is one loop with every superpartner at `M_Z` and every heavy
+SU(5) state at one common mass. `S` collects everything that assumption
+leaves out (`crates/physis-theory/src/gut_threshold.rs`).
+
+**The one-loop miss is 0.00028 in `α_s`, not 0.00000222.** The exact
+input range is `α_s ∈ [0.116405, 0.116720]`, with upper end
+`22400/191913`, against a PDG lower end of 0.1170. The earlier figure
+came from an interval formula that used each input several times and so
+overstated the range. In terms of `S`, touching the PDG interval needs
+`S ≤ −0.0205`. With the exact range, one-loop MSSM also misses in the
+weak-angle direction (`0.231175` against `0.23125`), which the looser
+formula had shown as an overlap.
+
+**What moves `S`,** with every superpartner at one mass `M_S`, no heavy
+splitting and `h_t² = 0.5`:
+
+| Source | Contribution to `S` | Compared with the 0.0205 needed |
+|---|---|---|
+| Scheme matching, no masses involved | −0.0114 | 0.55 times |
+| Two-loop gauge running, `M_S = M_Z` | −0.853 to −0.838 | about 41 times |
+| Superpartners at 1 TeV | +0.517 | 25 times, opposite sign |
+| Color-triplet Higgs 10 times lighter than the other heavy states | +0.471 | 23 times, opposite sign |
+| Top Yukawa | about +0.04 | 2 times, opposite sign |
+
+**The scan:**
+
+| MSSM case | `S` | `α_s(M_Z)` | Against 0.1170 to 0.1188 |
+|---|---|---|---|
+| One loop only | 0 | 0.1164 to 0.1167 | below |
+| All superpartners at `M_Z` | −0.822 to −0.806 | 0.1285 to 0.1291 | above |
+| All at 1 TeV | −0.281 to −0.262 | 0.1201 to 0.1207 | above |
+| All at 2 TeV | −0.124 to −0.107 | 0.1179 to 0.1184 | **inside** |
+| All at 5 TeV | +0.082 to +0.099 | 0.1151 to 0.1156 | below |
+| All at 10 TeV | +0.236 to +0.254 | 0.1131 to 0.1136 | below |
+| 1 TeV, color triplet at half the common heavy mass | −0.139 to −0.121 | 0.1181 to 0.1186 | **inside** |
+| Independent masses, 1 to 10 TeV, heavy states within 10 times | −2.88 to +2.88 | 0.087 to 0.176 | overlaps |
+| Declared box | −5.06 to +4.52 | 0.076 to 0.285 | overlaps |
+
+**Verdict.** The MSSM miss is not an exclusion, and it is not support
+either. Two-loop running alone reverses its sign, and the declared box
+contains spectra that agree and spectra that miss on both sides. The
+three MSSM cells report `undecidable` / `inconclusive`. The 2 TeV row is a
+witness that agreement is possible, not a prediction of superpartner masses.
+
+Minimal SU(5) **is** excluded. It needs `S ≤ −5.52`, and the declared box
+gives `−1.25` to `+0.04`. Letting its heavy states spread by a factor
+10,000 either side of a common mass reaches only `−2.88`.
+
+**Declared box.** Each superpartner multiplet lies independently in
+`[M_Z, 10 TeV]` (three degenerate generations). Each heavy multiplet lies
+within a factor 10 of a common mass, with the adjoint octet and triplet
+degenerate in the supersymmetric case. `h_t² ∈ [0, 1.2]` along the whole
+running. These are chosen ranges, fixed before the comparison. They are
+not collider limits, not a likelihood, and the verdict does not say how
+probable any point is.
+
+**Bounded.** Input uncertainty, rounding, and integration error at this
+order. `S` is linear in every `ln M`, so the box range is attained at a
+corner instead of sampled. The two-loop integrals use outward-rounded
+interval steps that contain the trajectory.
+
+**Not bounded.** Three-loop terms, finite (non-log) electroweak-scale
+superpartner corrections, bottom and tau Yukawas at large `tan β`,
+two-loop coefficients for a split spectrum between its thresholds (one
+common `M_S` is scanned instead), and Planck-suppressed operators. To
+exclude the whole MSSM box they would have to shift `S` by more than 4
+units, about five times the entire two-loop term. Proton-decay limits on the color triplet are
+a separate constraint and are not applied here.
+
+The PDG weak angle decouples the top quark, and a broken-phase top shifts
+all three inverse couplings by the same `2/3` coefficient, so its mass
+log cancels in `S`. The inputs mix PDG editions: the 2024 electroweak
+review lists `α_em⁻¹(M_Z) = 127.930 ± 0.008`, which would move the
+right-hand side by 0.0014, or 7% of the one-loop miss.
+
+Sources: threshold coefficients for the heavy states match
+[arXiv:1304.0343, eq. 16](https://arxiv.org/pdf/1304.0343). The two-loop
+and Yukawa coefficients are from
+[Martin and Vaughn, eq. 4.5](https://arxiv.org/pdf/hep-ph/9311340v3).
+The scheme term follows
+[Langacker and Polonsky, eq. 13](https://ar5iv.labs.arxiv.org/html/hep-ph/9210235).
+
+```sh
+cargo run --release -p physis-theory --example gut_threshold_scan
+```
 
 ## Georgi–Quinn–Weinberg: `3/8` run down to `M_Z`
 
@@ -151,26 +221,21 @@ and predicts `α_3`.
   parts per thousand, at `M_U ≈ 2×10¹⁶ GeV`. The claim **holds** as a
   `heuristic`.
 
-`gut.weinberg-angle-mz-interval` is the empirical sibling: the same one-loop
-algebraic centre (a π-free `Ratio` of recorded PDG `α_em⁻¹` and `α_s`)
-enclosed by the sourced PDG 2022 one-sigma hulls of those inputs
-(`α_s(M_Z) = 0.1179(9)`, `α_em⁻¹(M_Z) = 127.951 ± 0.009`), compared to the
-registered PDG `sin²θ_W(M_Z)` hull under the interval-subset rule, **and**
-the Gaussian negative log-likelihood (NLL) of that centre rounded to
-five decimal places. The lab uses a one-dimensional approximation,
-`(x − μ)²/(2σ²)`, with the quoted fit error and zero at the fitted centre.
-It omits the correlations of the full electroweak fit. Compatible means the prediction lies inside the data, not that
-the intervals merely overlap. The NLL is a `statistical computed` judgment,
-not P3N. `physis enclose` independently parses the input-interval endpoints
-as a canonical `Interval`; that is not `CertifiedNumeric` and is not P3N.
-Minimal SU(5) is **excluded**. The one-loop MSSM enclosure
-overlaps the PDG hull but is not contained in it, so the cell is
-**undecidable** / `inconclusive` (`InsufficientPrecision`) while the
-heuristic 3% cell can still **hold**. The input enclosure is not a
-two-loop remainder certificate, and it is not the GUT-scale `3/8`.
+`gut.weinberg-angle-mz-interval` is the empirical sibling. It encloses the
+one-loop prediction by the PDG 2022 one-sigma hulls of `α_s(M_Z) = 0.1179(9)`
+and `α_em⁻¹(M_Z) = 127.951 ± 0.009`, widens it by the
+[two-loop and threshold envelope](#thresholds-and-two-loop-running-what-the-miss-means),
+and compares the result with the registered PDG `sin²θ_W(M_Z)` hull.
+Compatible means the prediction lies inside the data, not that the
+intervals merely overlap. The cell also records the Gaussian negative
+log-likelihood (NLL) of the one-loop centre rounded to five decimal
+places, `(x − μ)²/(2σ²)`, which omits the correlations of the full
+electroweak fit and knows nothing of the envelope. `physis enclose`
+independently parses the interval endpoints; that is not
+`CertifiedNumeric` and is not P3N.
 
 `set su5-gut supersymmetric true` flips the heuristic mixing-angle cell
-`fails → holds` and the interval cell `fails → undecidable`.
+`fails → holds` and the three interval cells `fails → undecidable`.
 
 ### PDG 2024 weak-angle input
 
@@ -180,15 +245,14 @@ Table 10.8 reports `0.23129 ± 0.00004` for **all data** and
 uses all data. Its earlier `0.23122 ± 0.00001` matched neither row.
 [PDG Table 10.2, p. 7](https://pdg.lbl.gov/2024/reviews/rpp2024-rev-standard-model.pdf#page=7) · [PDG Table 10.8, p. 32](https://pdg.lbl.gov/2024/reviews/rpp2024-rev-standard-model.pdf#page=32)
 
-| One-loop comparison | Earlier listing | Corrected all-data fit |
+| One-loop centre | NLL, earlier listing | NLL, corrected all-data fit |
 |---|---|---|
-| Minimal SU(5) predicts `sin²θ_W = 0.20759` (rounded) | excluded, NLL 2,791,884.5 | excluded, NLL 175,528.125 |
-| MSSM predicts `sin²θ_W = 0.23093` (rounded) | inconclusive, NLL 420.5 | inconclusive, NLL 40.5 |
-| MSSM predicts `α_s` using the weak angle as input | inconclusive, upper endpoint 0.11708492 | excluded, upper endpoint 0.11699778 |
+| Minimal SU(5) predicts `sin²θ_W = 0.20759` (rounded) | 2,791,884.5 | 175,528.125 |
+| MSSM predicts `sin²θ_W = 0.23093` (rounded) | 420.5 | 40.5 |
 
-The first two verdicts compare the full input-uncertainty enclosures.
-The NLL scores only the rounded centre. Reproduce both directions with
-the same two settings.
+The NLL scores only the rounded one-loop centre, so it does not decide
+the claim. Reproduce the verdicts in both directions with the same two
+settings.
 
 ```sh
 physis --json --role explorer conditions su5-gut gut.weinberg-angle-mz-interval supersymmetric=false,true
@@ -198,7 +262,7 @@ physis --json --role explorer conditions su5-gut gut.coupling-unification-interv
 The dataset slug and formal claim IDs are stable. Earlier empirical
 receipts still decode with their original dataset hashes. Replaying an
 earlier journal that set `supersymmetric=true` reports `MISMATCH` on the
-corrected build because the recorded strong-coupling verdict differs.
+corrected build because the recorded interval verdicts differ.
 Use the original revision to reproduce that journal.
 
 ### Two-loop running
@@ -211,7 +275,7 @@ qualitative picture is unchanged and sharpened: minimal SU(5) misses (≈12% gap
 `M_GUT ≈ 10¹³ GeV`), while the MSSM meets to a few percent at
 `M_GUT ≈ 3×10¹⁶ GeV` — the phenomenological unification scale. The residual
 two-loop gap in the MSSM is the well-known few-percent discrepancy closed by
-SUSY threshold corrections, which this milestone does not model.
+SUSY and heavy-state thresholds, which the interval cells now enclose.
 
 ## The knob → verdict diff
 
@@ -232,20 +296,16 @@ are not installed.
 `gut.proton-decay-viable`, and
 `gut.weinberg-angle-mz` `fails → holds` (as `heuristic`s), because switching the
 beta coefficients from SM to MSSM brings the computed `α_3(M_Z)` and
-`sin²θ_W(M_Z)` into agreement and raises `M_GUT`. The interval cell
-`gut.weinberg-angle-mz-interval` flips `fails → undecidable`: the sourced
-PDG input-σ hull now overlaps the mixing-angle measurement but is not
-contained in it. Both `gut.coupling-unification-interval` and
-`gut.inverse-alpha-em-mz-interval` report `fails` / `excluded` under
-either setting, with smaller centre NLLs under the MSSM.
+`sin²θ_W(M_Z)` into agreement and raises `M_GUT`. The three interval
+cells flip `fails → undecidable`.
 The Super-K cell
 `gut.proton-lifetime-sk` flips `fails → holds` on the empirical axis
 (`excluded → compatible`): the dim-6 `M_GUT^4` envelope sits below the
 Takenaka et al. 90% CL hull for minimal SU(5) and inside it for MSSM dim-6.
 That is not P3N and not a dimension-5 operator. Minimal SU(5) is falsified;
 SUSY SU(5) survives current dim-6 Super-K bounds but requires superpartners
-that have not been seen, and its one-loop GQW input-interval enclosure is
-too coarse for an empirical support receipt.
+that have not been seen, and their unknown masses leave its coupling
+predictions undecided.
 
 ## Relation to the string-critique
 
@@ -259,8 +319,8 @@ becomes concrete.
 
 - A two-loop GQW *prediction* of `sin²θ_W(M_Z)` (the one-loop closed form is
   the historical theorem; two-loop shooting is later).
-- SUSY threshold corrections and Yukawa contributions to the two-loop running
-  (the gauge-only two-loop RGEs are integrated; thresholds close the residual).
+- A fit or likelihood over superpartner and heavy masses (the interval cells
+  enclose a declared box; they do not rank points inside it).
 - A dynamical proton-decay *rate* from the dimension-6 operator coefficients
   (the verdict uses the computed `M_GUT` in the order-of-magnitude `M_GUT^4`
   scaling with a decade envelope; not lattice matrix elements).

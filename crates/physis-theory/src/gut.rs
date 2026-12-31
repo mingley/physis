@@ -13,24 +13,15 @@
 //!   unification scale (`gut.weinberg-angle`, exact `Ratio` / P3N). Georgi–Quinn–
 //!   Weinberg running of that boundary condition down to `M_Z` is a separate
 //!   claim (`gut.weinberg-angle-mz`): minimal SU(5) predicts ≈0.21 and **fails**;
-//!   the MSSM predicts ≈0.231 and holds as a heuristic. The companion
-//!   `gut.weinberg-angle-mz-interval` asks two questions of that centre:
-//!   interval-subset of the sourced PDG 2022 `α_s` / `α_em⁻¹` one-sigma
-//!   hulls against the PDG 2024 all-data fit for the MS-bar angle, and a
-//!   one-dimensional Gaussian NLL of the centre rounded to five decimal
-//!   places using the quoted fit uncertainty. `physis enclose` independently
-//!   parses the input-interval endpoints; that is not P3N. Super-K
-//!   is a one-sided limit and is not that Gaussian. Overlap is not
-//!   containment. The 3% heuristic hit stays on `gut.weinberg-angle-mz`.
-//!   Complementary `gut.coupling-unification-interval` predicts `α_3(M_Z)`
-//!   from `α_em⁻¹` and `sin²θ_W` (the GQW inputs swapped): same one-loop
-//!   algebra with `2π` cancelled, enclosed by sourced PDG input σ, versus
-//!   the PDG `α_s` hull. Not P3N. The 3% heuristic hit stays on
-//!   `gut.coupling-unification`.
-//!   The third vertex `gut.inverse-alpha-em-mz-interval` predicts
-//!   `α_em⁻¹(M_Z)` from `α_s` and `sin²θ_W` versus the tight PDG
-//!   `α_em⁻¹` hull. One-loop MSSM is still excluded there: `α_em` is
-//!   known much more precisely than `α_s`. Not P3N.
+//!   the MSSM predicts ≈0.231 and holds as a heuristic. Three interval
+//!   cells ask the same one-loop relation against PDG data, each solving
+//!   for a different coupling: `gut.weinberg-angle-mz-interval`,
+//!   `gut.coupling-unification-interval` (`α_s`) and
+//!   `gut.inverse-alpha-em-mz-interval`. Each encloses the PDG input
+//!   uncertainty, then widens by the two-loop and threshold envelope of
+//!   [`crate::gut_threshold`]. Minimal SU(5) is excluded by all three.
+//!   The MSSM is undecidable: its unknown masses move the prediction by
+//!   far more than the one-loop miss. Not P3N.
 //!   `gut.proton-lifetime-sk` is the empirical proton-lifetime cell: the
 //!   dimension-6 `M_GUT^4` scaling compared to Super-Kamiokande
 //!   `p → e⁺π⁰` (Takenaka et al., Phys. Rev. D 102, 112011). Minimal
@@ -56,7 +47,7 @@ use physis_core::knob::{KnobDomain, KnobSpec, KnobValue, Knobbed};
 use physis_core::{ClaimCommitments, ParameterOrigin};
 use physis_data::{
     pdg_2022_alpha_s_mz, pdg_2022_inv_alpha_em_mz, pdg_2024_sin2theta,
-    super_kamiokande_proton_lifetime, EmpiricalReceipt, PDG_2022_ALPHA_S_MZ,
+    super_kamiokande_proton_lifetime, Dataset, EmpiricalReceipt, PDG_2022_ALPHA_S_MZ,
     PDG_2022_INV_ALPHA_EM_MZ, SK_2020_P_E_PI0,
 };
 use physis_ir::{apply_mutation, parse_package, render_package, PackageMutation, TheoryPackage};
@@ -64,6 +55,7 @@ use physis_model::{GaugeGroup, Manifold, Spectrum, World};
 use physis_numeric::{Interval, Ratio};
 
 use crate::framework::Theory;
+use crate::gut_threshold::{declared_shift, Bound};
 use crate::rge::GaugeRunning;
 use crate::standard_model::{gut_trace_charge_exact, gut_weinberg_traces_exact};
 
@@ -96,6 +88,79 @@ pub const GUT_PROTON_LIFETIME_SK: &str = "gut.proton-lifetime-sk";
 /// missing operator coefficients and hadronic matrix elements; it is
 /// not a remainder certificate.
 const DIM6_LIFETIME_DECADE: f64 = 10.0;
+
+/// What the interval cells assume beyond one loop.
+const THRESHOLD_ASSUMPTION: &str =
+    "two-loop and threshold envelope: superpartners independently in \
+     [M_Z, 10 TeV], heavy SU(5) multiplets within a factor 10 of a common scale, h_t² in [0, 1.2]";
+
+/// Compare a widened prediction with a dataset. The verdict follows the
+/// widened interval; the one-loop enclosure and the NLL of its centre are
+/// evidence, because a one-loop miss smaller than the envelope decides
+/// nothing.
+fn threshold_verdict(
+    claim: &Claim,
+    susy: bool,
+    observable: &str,
+    [one_loop, widened]: [Interval; 2],
+    dataset: &Dataset,
+    nll_x: Ratio,
+    mut evidence: Vec<String>,
+) -> Verdict {
+    let first = EmpiricalReceipt::compare_gaussian(one_loop, dataset, Some(nll_x));
+    let rec = EmpiricalReceipt::compare_gaussian(widened, dataset, Some(nll_x));
+    let (shift, total) = declared_shift(susy);
+    let show = |b: Bound| format!("[{:+.4}, {:+.4}]", b.lo, b.hi);
+    evidence.push(format!(
+        "one loop alone: {one_loop} vs {} hull {}; excluded={} compatible={} inconclusive={}",
+        dataset.id, dataset.statistical, first.excluded, first.compatible, first.inconclusive
+    ));
+    evidence.push(format!(
+        "shift S of the unification relation = [{:+.4}, {:+.4}]: scheme {}, superpartners {}, heavy SU(5) states {}, two-loop gauge {}, top Yukawa {}",
+        total.lo.to_f64(),
+        total.hi.to_f64(),
+        show(shift.scheme),
+        show(shift.light),
+        show(shift.heavy),
+        show(shift.gauge2),
+        show(shift.top),
+    ));
+    evidence.push(format!(
+        "{THRESHOLD_ASSUMPTION}; interval-subset after widening: excluded={} compatible={} inconclusive={}",
+        rec.excluded, rec.compatible, rec.inconclusive
+    ));
+    if let Some(nll) = first.nll {
+        evidence.push(format!(
+            "gaussian NLL of the one-loop centre rounded to {nll_x} vs {} = {nll} (one-dimensional approximation, one loop only, not P3N)",
+            dataset.id
+        ));
+    }
+    let (lo, hi) = (widened.lo.to_f64(), widened.hi.to_f64());
+    let v = if rec.excluded {
+        Verdict::fails(
+            claim,
+            format!("every spectrum in the declared box misses: {observable} in [{lo:.5}, {hi:.5}] is disjoint from the PDG hull"),
+        )
+    } else if rec.compatible {
+        Verdict::holds(
+            claim,
+            format!("every spectrum in the declared box agrees: {observable} in [{lo:.5}, {hi:.5}] is contained in the PDG hull"),
+        )
+    } else {
+        Verdict::undecidable(
+            claim,
+            format!("unknown masses move {observable} over [{lo:.5}, {hi:.5}], which overlaps the PDG hull but is not contained in it"),
+        )
+    };
+    let v = v
+        .with_empirical(rec.status())
+        .with_evidence(evidence)
+        .with_interval_enclosure(widened.lo.to_string(), widened.hi.to_string());
+    match first.nll {
+        Some(nll) => v.with_statistical_nll(nll),
+        None => v,
+    }
+}
 
 const SPECS: &[KnobSpec] = &[KnobSpec {
     name: "supersymmetric",
@@ -309,8 +374,9 @@ impl Theory for Su5Gut {
             )),
             Claim::new(
                 GUT_WEINBERG_ANGLE_MZ_INTERVAL,
-                "The one-loop GQW prediction of sin²θ_W(M_Z), enclosed by the PDG 2022 \
-                 one-sigma hulls of α_s(M_Z) and α_em^{-1}(M_Z), lies inside the PDG measurement.",
+                "The GQW prediction of sin²θ_W(M_Z), from the PDG 2022 one-sigma hulls of α_s(M_Z) \
+                 and α_em^{-1}(M_Z) and widened by the declared two-loop and threshold envelope, \
+                 lies inside the PDG measurement.",
                 LayerId::Effective,
                 ClaimClass::EmpiricalPrediction,
             )
@@ -326,9 +392,13 @@ impl Theory for Su5Gut {
             })
             .with_domain(DomainOfValidity::new(
                 vec!["M_Z".into()],
-                vec!["one-loop GQW with sourced PDG input intervals".into()],
+                vec![
+                    "one-loop GQW with sourced PDG input intervals".into(),
+                    THRESHOLD_ASSUMPTION.into(),
+                ],
                 "Input enclosure is the PDG 2022 one-sigma hulls of α_s(M_Z) \
-                 and α_em^{-1}(M_Z), not a two-loop remainder. Compatible is \
+                 and α_em^{-1}(M_Z). The envelope is a mass and Yukawa box, not a \
+                 likelihood and not a bound on three-loop terms. Compatible is \
                  prediction ⊆ data. Overlap without containment is \
                  insufficient-precision, not agreement. Using the GUT-scale \
                  3/8 here is a new claim.",
@@ -341,9 +411,9 @@ impl Theory for Su5Gut {
             ),
             Claim::new(
                 GUT_COUPLING_UNIFICATION_INTERVAL,
-                "The one-loop unification prediction of α_s(M_Z), enclosed by the PDG 2024 \
-                 one-sigma hull of sin²θ_W(M_Z) and the PDG 2022 hull of α_em^{-1}(M_Z), \
-                 lies inside the PDG α_s measurement.",
+                "The unification prediction of α_s(M_Z), from the PDG 2024 one-sigma hull of \
+                 sin²θ_W(M_Z) and the PDG 2022 hull of α_em^{-1}(M_Z) and widened by the declared \
+                 two-loop and threshold envelope, lies inside the PDG α_s measurement.",
                 LayerId::Effective,
                 ClaimClass::EmpiricalPrediction,
             )
@@ -359,18 +429,22 @@ impl Theory for Su5Gut {
             })
             .with_domain(DomainOfValidity::new(
                 vec!["M_Z".into()],
-                vec!["one-loop unification with sourced PDG input intervals".into()],
+                vec![
+                    "one-loop unification with sourced PDG input intervals".into(),
+                    THRESHOLD_ASSUMPTION.into(),
+                ],
                 "Input enclosure is the PDG 2024 one-sigma hull of sin²θ_W(M_Z) \
-                 and the PDG 2022 hull of α_em^{-1}(M_Z), not a two-loop remainder. \
+                 and the PDG 2022 hull of α_em^{-1}(M_Z). The envelope is a mass and Yukawa box, \
+                 not a likelihood and not a bound on three-loop terms. \
                  Compatible is prediction ⊆ PDG α_s. Overlap without containment \
                  is insufficient-precision, not agreement. Using the GUT-scale \
                  3/8 or GQW mixing-angle here is a new claim.",
             )),
             Claim::new(
                 GUT_INVERSE_ALPHA_EM_MZ_INTERVAL,
-                "The one-loop unification prediction of α_em^{-1}(M_Z), enclosed by the PDG 2024 \
-                 one-sigma hull of sin²θ_W(M_Z) and the PDG 2022 hull of α_s(M_Z), \
-                 lies inside the PDG α_em^{-1} measurement.",
+                "The unification prediction of α_em^{-1}(M_Z), from the PDG 2024 one-sigma hull of \
+                 sin²θ_W(M_Z) and the PDG 2022 hull of α_s(M_Z) and widened by the declared \
+                 two-loop and threshold envelope, lies inside the PDG α_em^{-1} measurement.",
                 LayerId::Effective,
                 ClaimClass::EmpiricalPrediction,
             )
@@ -386,9 +460,13 @@ impl Theory for Su5Gut {
             })
             .with_domain(DomainOfValidity::new(
                 vec!["M_Z".into()],
-                vec!["one-loop unification with sourced PDG input intervals".into()],
+                vec![
+                    "one-loop unification with sourced PDG input intervals".into(),
+                    THRESHOLD_ASSUMPTION.into(),
+                ],
                 "Input enclosure is the PDG 2024 one-sigma hull of sin²θ_W(M_Z) \
-                 and the PDG 2022 hull of α_s(M_Z), not a two-loop remainder. \
+                 and the PDG 2022 hull of α_s(M_Z). The envelope is a mass and Yukawa box, \
+                 not a likelihood and not a bound on three-loop terms. \
                  Compatible is prediction ⊆ PDG α_em^{-1}. Overlap without \
                  containment is insufficient-precision, not agreement. Using \
                  the GUT-scale 3/8, GQW mixing-angle, or α_3 prediction here \
@@ -521,68 +599,28 @@ impl Theory for Su5Gut {
                 }
             }
             GUT_WEINBERG_ANGLE_MZ_INTERVAL => {
-                // Same one-loop algebraic centre as the heuristic cell,
-                // enclosed by sourced PDG 2022 one-sigma hulls of α_s
-                // and α_em^{-1}. That is input uncertainty, not a
-                // remainder certificate and not the 3% folklore hit.
-                // 3/8 at M_GUT is a different claim. The Gaussian NLL
-                // snaps the exact Ratio to the PDG's 10^{-5} scale.
+                // The heuristic cell's one-loop centre, enclosed by the PDG
+                // 2022 hulls of α_s and α_em^{-1} and widened by S. 3/8 at
+                // M_GUT is a different claim.
                 let run = if self.supersymmetric {
                     GaugeRunning::mssm()
                 } else {
                     GaugeRunning::standard_model()
                 };
+                let shift = declared_shift(self.supersymmetric).1;
                 let centre = run.predicted_sin2_mz_exact();
-                let envelope = run.predicted_sin2_mz_interval();
-                let nll_x = centre.round_to(100_000);
-                let dataset = pdg_2024_sin2theta();
-                let rec = EmpiricalReceipt::compare_gaussian(envelope, &dataset, Some(nll_x));
-                let mut evidence = vec![
-                    format!(
-                        "one-loop GQW algebraic centre {centre} enclosed by PDG 2022 α_s and α_em^{{-1}} one-sigma hulls {envelope} vs {} hull {}",
-                        dataset.id, dataset.statistical
-                    ),
-                    format!(
-                        "inputs {} and {}; interval-subset excluded={} compatible={} inconclusive={} (input σ is not a remainder certificate)",
-                        PDG_2022_ALPHA_S_MZ,
-                        PDG_2022_INV_ALPHA_EM_MZ,
-                        rec.excluded, rec.compatible, rec.inconclusive
-                    ),
-                    "not the GUT-scale 3/8; that is gut.weinberg-angle".to_string(),
-                ];
-                if let Some(nll) = rec.nll {
-                    evidence.push(format!(
-                        "gaussian NLL (one-dimensional approximation) = {nll} at {nll_x} for the PDG 2024 all-data MS-bar fit"
-                    ));
-                }
-                let v = if rec.excluded {
-                    Verdict::fails(
-                        claim,
-                        format!(
-                            "GQW input-interval enclosure {envelope} is disjoint from the PDG hull"
-                        ),
-                    )
-                } else if rec.compatible {
-                    Verdict::holds(
-                        claim,
-                        format!(
-                            "GQW input-interval enclosure {envelope} is contained in the PDG hull"
-                        ),
-                    )
-                } else {
-                    Verdict::undecidable(
-                        claim,
-                        format!(
-                            "GQW input-interval enclosure {envelope} overlaps the PDG hull but is not contained in it"
-                        ),
-                    )
-                };
-                let v = v.with_empirical(rec.status()).with_evidence(evidence);
-                let v = v.with_interval_enclosure(envelope.lo.to_string(), envelope.hi.to_string());
-                match rec.nll {
-                    Some(nll) => v.with_statistical_nll(nll),
-                    None => v,
-                }
+                threshold_verdict(
+                    claim,
+                    self.supersymmetric,
+                    "sin²θ_W(M_Z)",
+                    [run.predicted_sin2_mz_interval(), run.predicted_sin2_mz_shifted_interval(shift)],
+                    &pdg_2024_sin2theta(),
+                    centre.round_to(100_000),
+                    vec![
+                        format!("one-loop GQW algebraic centre {centre}; inputs {PDG_2022_ALPHA_S_MZ} and {PDG_2022_INV_ALPHA_EM_MZ}"),
+                        "not the GUT-scale 3/8; that is gut.weinberg-angle".to_string(),
+                    ],
+                )
             }
             GUT_COUPLING_UNIFICATION => {
                 // Computed at one loop: run α_1, α_2, α_3 from M_Z, fix the
@@ -630,136 +668,51 @@ impl Theory for Su5Gut {
                 }
             }
             GUT_COUPLING_UNIFICATION_INTERVAL => {
-                // Complementary to GQW: α_em^{-1} and sin²θ_W predict
-                // α_3(M_Z). Same one-loop algebraic centre as the
-                // heuristic cell, enclosed by sourced PDG 2024 / 2022
-                // one-sigma hulls of those inputs. That is input
-                // uncertainty, not a remainder certificate and not the
-                // 3% folklore hit. GQW mixing-angle is a different claim.
-                // The Gaussian NLL snaps the exact Ratio to the PDG
-                // α_s 10^{-4} scale.
+                // Complementary to GQW: α_em^{-1} and sin²θ_W predict α_3(M_Z).
                 let run = if self.supersymmetric {
                     GaugeRunning::mssm()
                 } else {
                     GaugeRunning::standard_model()
                 };
+                let shift = declared_shift(self.supersymmetric).1;
                 let centre = run.predicted_alpha3_mz_exact();
-                let envelope = run.predicted_alpha3_mz_interval();
-                let nll_x = centre.round_to(10_000);
-                let dataset = pdg_2022_alpha_s_mz();
-                let rec = EmpiricalReceipt::compare_gaussian(envelope, &dataset, Some(nll_x));
-                let mut evidence = vec![
-                    format!(
-                        "one-loop α_3 algebraic centre {centre} enclosed by PDG 2024 all-data MS-bar sin²θ_W and PDG 2022 α_em^{{-1}} one-sigma hulls {envelope} vs {} hull",
-                        dataset.id
-                    ),
-                    format!(
-                        "inputs pdg-2024-sin2theta and {}; interval-subset excluded={} compatible={} inconclusive={} (input σ is not a remainder certificate)",
-                        PDG_2022_INV_ALPHA_EM_MZ,
-                        rec.excluded, rec.compatible, rec.inconclusive
-                    ),
-                    "not the GUT-scale 3/8; that is gut.weinberg-angle".to_string(),
-                    "not the GQW mixing-angle cell; that is gut.weinberg-angle-mz-interval".to_string(),
-                ];
-                if let Some(nll) = rec.nll {
-                    evidence.push(format!(
-                        "gaussian NLL of the PDG-scale rounding {nll_x} vs PDG σ = {nll} (not P3N)"
-                    ));
-                }
-                let v = if rec.excluded {
-                    Verdict::fails(
-                        claim,
-                        format!(
-                            "one-loop α_3 input-interval enclosure {envelope} is disjoint from the PDG α_s hull"
-                        ),
-                    )
-                } else if rec.compatible {
-                    Verdict::holds(
-                        claim,
-                        format!(
-                            "one-loop α_3 input-interval enclosure {envelope} is contained in the PDG α_s hull"
-                        ),
-                    )
-                } else {
-                    Verdict::undecidable(
-                        claim,
-                        format!(
-                            "one-loop α_3 input-interval enclosure {envelope} overlaps the PDG α_s hull but is not contained in it"
-                        ),
-                    )
-                };
-                let v = v.with_empirical(rec.status()).with_evidence(evidence);
-                let v = v.with_interval_enclosure(envelope.lo.to_string(), envelope.hi.to_string());
-                match rec.nll {
-                    Some(nll) => v.with_statistical_nll(nll),
-                    None => v,
-                }
+                threshold_verdict(
+                    claim,
+                    self.supersymmetric,
+                    "α_s(M_Z)",
+                    [run.predicted_alpha3_mz_interval(), run.predicted_alpha3_mz_shifted_interval(shift)],
+                    &pdg_2022_alpha_s_mz(),
+                    centre.round_to(10_000),
+                    vec![
+                        format!("one-loop α_3 algebraic centre {centre}; inputs pdg-2024-sin2theta and {PDG_2022_INV_ALPHA_EM_MZ}"),
+                        "not the GUT-scale 3/8; that is gut.weinberg-angle".to_string(),
+                        "not the GQW mixing-angle cell; that is gut.weinberg-angle-mz-interval".to_string(),
+                    ],
+                )
             }
             GUT_INVERSE_ALPHA_EM_MZ_INTERVAL => {
                 // Third vertex: α_s and sin²θ_W predict α_em^{-1}(M_Z).
-                // Same one-loop algebraic centre, enclosed by sourced
-                // PDG 2022 / 2024 one-sigma hulls of those inputs.
-                // The comparison datum is the tight PDG α_em^{-1}
-                // hull. GQW mixing-angle and α_3 unification are
-                // different claims. The Gaussian NLL snaps the exact
-                // Ratio to the PDG α_em^{-1} 10^{-3} scale.
                 let run = if self.supersymmetric {
                     GaugeRunning::mssm()
                 } else {
                     GaugeRunning::standard_model()
                 };
+                let shift = declared_shift(self.supersymmetric).1;
                 let centre = run.predicted_inv_alpha_em_mz_exact();
-                let envelope = run.predicted_inv_alpha_em_mz_interval();
-                let nll_x = centre.round_to(1_000);
-                let dataset = pdg_2022_inv_alpha_em_mz();
-                let rec = EmpiricalReceipt::compare_gaussian(envelope, &dataset, Some(nll_x));
-                let mut evidence = vec![
-                    format!(
-                        "one-loop α_em^{{-1}} algebraic centre {centre} enclosed by PDG 2024 all-data MS-bar sin²θ_W and PDG 2022 α_s one-sigma hulls {envelope} vs {} hull",
-                        dataset.id
-                    ),
-                    format!(
-                        "inputs pdg-2024-sin2theta and {}; interval-subset excluded={} compatible={} inconclusive={} (input σ is not a remainder certificate)",
-                        PDG_2022_ALPHA_S_MZ,
-                        rec.excluded, rec.compatible, rec.inconclusive
-                    ),
-                    "not the GUT-scale 3/8; that is gut.weinberg-angle".to_string(),
-                    "not the GQW mixing-angle cell; that is gut.weinberg-angle-mz-interval".to_string(),
-                    "not the α_3 unification cell; that is gut.coupling-unification-interval".to_string(),
-                ];
-                if let Some(nll) = rec.nll {
-                    evidence.push(format!(
-                        "gaussian NLL of the PDG-scale rounding {nll_x} vs PDG σ = {nll} (not P3N)"
-                    ));
-                }
-                let v = if rec.excluded {
-                    Verdict::fails(
-                        claim,
-                        format!(
-                            "one-loop α_em^{{-1}} input-interval enclosure {envelope} is disjoint from the PDG hull"
-                        ),
-                    )
-                } else if rec.compatible {
-                    Verdict::holds(
-                        claim,
-                        format!(
-                            "one-loop α_em^{{-1}} input-interval enclosure {envelope} is contained in the PDG hull"
-                        ),
-                    )
-                } else {
-                    Verdict::undecidable(
-                        claim,
-                        format!(
-                            "one-loop α_em^{{-1}} input-interval enclosure {envelope} overlaps the PDG hull but is not contained in it"
-                        ),
-                    )
-                };
-                let v = v.with_empirical(rec.status()).with_evidence(evidence);
-                let v = v.with_interval_enclosure(envelope.lo.to_string(), envelope.hi.to_string());
-                match rec.nll {
-                    Some(nll) => v.with_statistical_nll(nll),
-                    None => v,
-                }
+                threshold_verdict(
+                    claim,
+                    self.supersymmetric,
+                    "α_em⁻¹(M_Z)",
+                    [run.predicted_inv_alpha_em_mz_interval(), run.predicted_inv_alpha_em_mz_shifted_interval(shift)],
+                    &pdg_2022_inv_alpha_em_mz(),
+                    centre.round_to(1_000),
+                    vec![
+                        format!("one-loop α_em^{{-1}} algebraic centre {centre}; inputs pdg-2024-sin2theta and {PDG_2022_ALPHA_S_MZ}"),
+                        "not the GUT-scale 3/8; that is gut.weinberg-angle".to_string(),
+                        "not the GQW mixing-angle cell; that is gut.weinberg-angle-mz-interval".to_string(),
+                        "not the α_3 unification cell; that is gut.coupling-unification-interval".to_string(),
+                    ],
+                )
             }
             GUT_PROTON_DECAY_VIABLE => {
                 // Tie the verdict to the computed unification scale: the
@@ -1107,7 +1060,7 @@ mod tests {
     }
 
     #[test]
-    fn coupling_unification_intervals_for_minimal_su5_and_mssm_miss_the_pdg_hull() {
+    fn coupling_unification_interval_excludes_minimal_su5_and_cannot_decide_mssm() {
         use physis_core::EmpiricalStatus;
         let mut g = Su5Gut::default();
         let v = verdict(&g, GUT_COUPLING_UNIFICATION_INTERVAL);
@@ -1132,7 +1085,7 @@ mod tests {
                 .unwrap()
                 .statement_hash()
                 .to_hex(),
-            "11b15a7f8fbfaab08c38b773cfaac930a13e0d77b021194a7c07676a083e8825"
+            "841e67ef4982da0320a7a95900b9f03644a3b7f9afd8a7cf146f4261cc558b0c"
         );
         let min_nll = v.statistical_nll().expect("PDG Gaussian NLL");
         assert!(
@@ -1168,8 +1121,8 @@ mod tests {
         );
         g.set("supersymmetric", KnobValue::Bool(true)).unwrap();
         let u = verdict(&g, GUT_COUPLING_UNIFICATION_INTERVAL);
-        assert_eq!(u.kind, VerdictKind::Fails);
-        assert_eq!(u.empirical(), EmpiricalStatus::Excluded);
+        assert_eq!(u.kind, VerdictKind::Undecidable);
+        assert_eq!(u.empirical(), EmpiricalStatus::Inconclusive);
         assert!(
             u.evidence
                 .iter()
@@ -1188,7 +1141,7 @@ mod tests {
     }
 
     #[test]
-    fn inverse_alpha_em_interval_excludes_minimal_su5_and_mssm() {
+    fn inverse_alpha_em_interval_excludes_minimal_su5_and_cannot_decide_mssm() {
         use physis_core::EmpiricalStatus;
         let mut g = Su5Gut::default();
         let v = verdict(&g, GUT_INVERSE_ALPHA_EM_MZ_INTERVAL);
@@ -1213,7 +1166,7 @@ mod tests {
                 .unwrap()
                 .statement_hash()
                 .to_hex(),
-            "cdee77621ca682a565cb75b277f5c583fd6dc179dccd3c523dc3d63375149f8a"
+            "bb0f6a71ec4896d8fe3156edf1f5d370324c29be5543eb47aee4c7c74a16eb47"
         );
         let min_nll = v.statistical_nll().expect("PDG Gaussian NLL");
         assert!(
@@ -1244,8 +1197,8 @@ mod tests {
         );
         g.set("supersymmetric", KnobValue::Bool(true)).unwrap();
         let u = verdict(&g, GUT_INVERSE_ALPHA_EM_MZ_INTERVAL);
-        assert_eq!(u.kind, VerdictKind::Fails);
-        assert_eq!(u.empirical(), EmpiricalStatus::Excluded);
+        assert_eq!(u.kind, VerdictKind::Undecidable);
+        assert_eq!(u.empirical(), EmpiricalStatus::Inconclusive);
         assert!(
             u.evidence
                 .iter()

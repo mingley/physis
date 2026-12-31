@@ -136,11 +136,10 @@ not a magic literal. Setting `fibre_dim < 10` with `derive_gauge=true` makes
 ### su5-gut
 - `supersymmetric` — MSSM matter. Flips `gut.coupling-unification`,
   `gut.proton-decay-viable`, and `gut.weinberg-angle-mz` fails → holds
-  (heuristics). `gut.weinberg-angle-mz-interval` flips from fails to
-  undecidable because the MSSM enclosure partly overlaps the PDG fit.
-  Both one-loop `gut.coupling-unification-interval` predictions fall
-  below the PDG `α_s` interval. Both `gut.inverse-alpha-em-mz-interval`
-  predictions also miss the PDG `α_em⁻¹` interval. The GUT-scale `3/8`
+  (heuristics). The three interval cells (`gut.weinberg-angle-mz-interval`,
+  `gut.coupling-unification-interval`, `gut.inverse-alpha-em-mz-interval`)
+  flip fails → undecidable: the unknown superpartner and heavy masses move
+  the MSSM prediction further than its one-loop miss. The GUT-scale `3/8`
   theorem is independent of this knob. A missing 10 is not this knob:
   `add-missing-10` is an IR mutation.
 

@@ -562,7 +562,7 @@ mod tests {
     }
 
     #[test]
-    fn gut_alpha3_interval_stays_excluded_under_susy() {
+    fn gut_alpha3_interval_is_undecidable_under_susy() {
         use crate::gut::{Su5Gut, GUT_COUPLING_UNIFICATION_INTERVAL};
         use physis_core::knob::KnobValue;
 
@@ -576,15 +576,15 @@ mod tests {
             .find(|d| d.claim == GUT_COUPLING_UNIFICATION_INTERVAL)
             .expect("α_3 interval row");
         assert_eq!(d.from, VerdictKind::Fails);
-        assert_eq!(d.to, VerdictKind::Fails);
+        assert_eq!(d.to, VerdictKind::Undecidable);
         assert_eq!(d.from_empirical.as_deref(), Some("excluded"));
-        assert_eq!(d.to_empirical.as_deref(), Some("excluded"));
+        assert_eq!(d.to_empirical.as_deref(), Some("inconclusive"));
         assert_eq!(d.from_judgment.as_deref(), Some("statistical computed"));
         assert_eq!(d.to_judgment.as_deref(), Some("statistical computed"));
     }
 
     #[test]
-    fn gut_inv_alpha_interval_stays_excluded_under_susy() {
+    fn gut_inv_alpha_interval_is_undecidable_under_susy() {
         use crate::gut::{Su5Gut, GUT_INVERSE_ALPHA_EM_MZ_INTERVAL};
         use physis_core::knob::KnobValue;
 
@@ -598,9 +598,9 @@ mod tests {
             .find(|d| d.claim == GUT_INVERSE_ALPHA_EM_MZ_INTERVAL)
             .expect("inv-alpha-em interval row");
         assert_eq!(d.from, VerdictKind::Fails);
-        assert_eq!(d.to, VerdictKind::Fails);
+        assert_eq!(d.to, VerdictKind::Undecidable);
         assert_eq!(d.from_empirical.as_deref(), Some("excluded"));
-        assert_eq!(d.to_empirical.as_deref(), Some("excluded"));
+        assert_eq!(d.to_empirical.as_deref(), Some("inconclusive"));
         assert_eq!(d.from_judgment.as_deref(), Some("statistical computed"));
         assert_eq!(d.to_judgment.as_deref(), Some("statistical computed"));
     }
