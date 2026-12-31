@@ -71,6 +71,8 @@ the dilaton can expose extra dimensions.
 The total geometric dimension is `observed_dim + fibre_dim` (default `4 + 10 = 14`),
 not a magic literal. Setting `fibre_dim < 10` with `derive_gauge=true` makes
 `empirical.sm-gauge` fail: Spin(10) has no geometric room in a smaller fibre.
+With the assignment in place the claim is `undecidable`, because it says the
+group is derived and the encoding only assigns it.
 
 ### ideal-gas
 - `temperature` — gas temperature (K). Statistics are not this knob: `add-bose` and `add-fermi` are IR mutations
@@ -134,9 +136,9 @@ not a magic literal. Setting `fibre_dim < 10` with `derive_gauge=true` makes
   in the unbounded-static note as what the verdict is not).
 
 ### su5-gut
-- `supersymmetric` — MSSM matter. Flips `gut.coupling-unification`,
-  `gut.proton-decay-viable`, and `gut.weinberg-angle-mz` fails → holds
-  (heuristics). The three interval cells (`gut.weinberg-angle-mz-interval`,
+- `supersymmetric` — MSSM matter. Flips `gut.coupling-unification` and
+  `gut.weinberg-angle-mz` fails → holds (heuristics), and
+  `gut.proton-decay-viable` fails → undecidable (dimension-5 decay is not computed). The three interval cells (`gut.weinberg-angle-mz-interval`,
   `gut.coupling-unification-interval`, `gut.inverse-alpha-em-mz-interval`)
   flip fails → undecidable: the unknown superpartner and heavy masses move
   the MSSM prediction further than its one-loop miss. The GUT-scale `3/8`

@@ -66,6 +66,8 @@ pub const FALSIFIERS: &[Falsifier] = &[
         "add-missing-eR",
         "empirical.charge-quantization",
     ),
+    f("su5-gut", "add-missing-10", "gut.sm-embedding"),
+    f("klein-gordon", "add-next-nearest", "field.local"),
     f("bell-test", "add-pr-box", "quantum.tsirelson-bound"),
 ];
 
@@ -121,16 +123,6 @@ pub const PURE_IDENTITIES: &[(&str, &str, &str)] = &[
         "linear-medium",
         "em.charge-conservation",
         "independent of the medium; falsified on maxwell-vacuum",
-    ),
-    (
-        "su5-gut",
-        "gut.charge-quantization",
-        "exact trace over the fixed field table",
-    ),
-    (
-        "su5-gut",
-        "gut.weinberg-angle",
-        "exact trace over the fixed field table",
     ),
 ];
 

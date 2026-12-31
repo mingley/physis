@@ -725,7 +725,8 @@ impl Theory for WilsonU1 {
             ASYMPTOTIC_FREEDOM => asymptotic_freedom_verdict(1, self.dimension, self.forks, claim),
             GAUGE_INVARIANT => gauge_invariance_verdict(1, self.forks, claim),
             GAUGE_LOCAL => {
-                if self.forks.rectangle {
+                // Reads a setting back; nothing is computed.
+                let v = if self.forks.rectangle {
                     Verdict::fails(
                         claim,
                         "2x1 rectangle term: the action couples next-nearest links",
@@ -735,7 +736,8 @@ impl Theory for WilsonU1 {
                         claim,
                         "the action sums over 1x1 plaquettes: only neighbouring links couple",
                     )
-                }
+                };
+                v.asserted()
             }
             CONFINING => {
                 if self.forks.flavours {
@@ -1078,7 +1080,8 @@ impl Theory for WilsonSun {
             }
             GAUGE_INVARIANT => gauge_invariance_verdict(self.n as usize, self.forks, claim),
             GAUGE_LOCAL => {
-                if self.forks.rectangle {
+                // Reads a setting back; nothing is computed.
+                let v = if self.forks.rectangle {
                     Verdict::fails(
                         claim,
                         "2x1 rectangle term: the action couples next-nearest links",
@@ -1088,7 +1091,8 @@ impl Theory for WilsonSun {
                         claim,
                         "the action sums over 1x1 plaquettes: only neighbouring links couple",
                     )
-                }
+                };
+                v.asserted()
             }
             ASYMPTOTIC_FREEDOM => {
                 asymptotic_freedom_verdict(self.n as usize, self.dimension, self.forks, claim)

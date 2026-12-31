@@ -29,21 +29,21 @@ empirically refuted — exactly the epistemic honesty the project is built on.
 
 | knob | effect |
 |---|---|
-| `supersymmetric` | MSSM matter. Flips `gut.coupling-unification` and `gut.proton-decay-viable` from `fails` to `holds` (as `heuristic`s), at the price of unobserved superpartners. A missing 10 is not this knob: `add-missing-10` is an IR mutation. |
+| `supersymmetric` | MSSM matter. Flips `gut.coupling-unification` from `fails` to `holds` (as a `heuristic`) and `gut.proton-decay-viable` from `fails` to `undecidable`, at the price of unobserved superpartners. A missing 10 is not this knob: `add-missing-10` is an IR mutation. |
 
 ## Claims
 
 | id | meaning | status |
 |---|---|---|
-| `gut.sm-embedding` | SM fermions fill `5̄ ⊕ 10`. On `su5-gut` this names a complete 5bar + 10 generation. `add-missing-10` appends `missing 10` and the cell fails. That is not a knob. `supersymmetric` stays a knob | `phenomenological`, holds (verified chain). Domain: complete 5bar + 10 generation |
-| `gut.charge-quantization` | `Tr Q = 0` over the multiplet forces quantized charge | **executed** (`ΣY`, already the grav anomaly; not a second P3N) |
+| `gut.sm-embedding` | SM fermions fill `5̄ ⊕ 10`. On `su5-gut` this names a complete 5bar + 10 generation. `add-missing-10` appends `missing 10` and the cell fails. That is not a knob. `supersymmetric` stays a knob | `phenomenological`, holds (verified chain, and the `5̄ ⊕ 10` built from the weights of the `5` matches the SM field table exactly). Domain: complete 5bar + 10 generation |
+| `gut.charge-quantization` | every charge is a multiple of 1/3 | **executed**: tracelessness on the `5` fixes the quark charge from the lepton one, and all component charges are enumerated. `Tr Q = 0` alone is the grav anomaly and does not quantize charge |
 | `gut.weinberg-angle` | `sin²θ_W = 3/8` at unification | **exact Ratio** / P3N, not GQW at `M_Z`. Domain: unification-scale |
 | `gut.weinberg-angle-mz` | GQW running of that 3/8 down to `M_Z` matches 0.231 | **computed** (one-loop RGE), knob-sensitive, `heuristic`. Domain: `M_Z` |
 | `gut.weinberg-angle-mz-interval` | `sin²θ_W(M_Z)` from PDG 2022 `α_s` and `α_em⁻¹`, one-loop input range widened by the [two-loop and threshold envelope](#thresholds-and-two-loop-running-what-the-miss-means), vs the PDG 2024 fit | **empirical receipt** (interval-subset) plus **statistical computed** NLL of the one-loop centre (not P3N). Minimal SU(5) **excluded** over the whole declared box; MSSM **inconclusive**, because its unknown masses move the prediction further than the one-loop miss. Not GUT-scale `3/8`. Domain: `M_Z` |
 | `gut.coupling-unification` | the three couplings meet at one scale | **computed** (one-loop RGE), knob-sensitive |
 | `gut.coupling-unification-interval` | `α_s(M_Z)` from PDG 2024 `sin²θ_W` and PDG 2022 `α_em⁻¹`, widened the same way, vs PDG 2022 `α_s` | **empirical receipt** (interval-subset) plus **statistical computed** NLL of the one-loop centre (not P3N). Minimal SU(5) **excluded** over the whole declared box; MSSM **inconclusive**, because its unknown masses move the prediction further than the one-loop miss. Not GUT-scale `3/8`. Domain: `M_Z` |
 | `gut.inverse-alpha-em-mz-interval` | `α_em⁻¹(M_Z)` from PDG 2024 `sin²θ_W` and PDG 2022 `α_s`, widened the same way, vs PDG 2022 `α_em⁻¹` | **empirical receipt** (interval-subset) plus **statistical computed** NLL of the one-loop centre (not P3N). Minimal SU(5) **excluded** over the whole declared box; MSSM **inconclusive**, because its unknown masses move the prediction further than the one-loop miss. Not GUT-scale `3/8`. Domain: `M_Z` |
-| `gut.proton-decay-viable` | predicted `τ_p` consistent with experiment | knob-sensitive (tied to computed `M_GUT`), `heuristic` |
+| `gut.proton-decay-viable` | predicted `τ_p` consistent with experiment | **computed** dim-6 envelope vs Super-K, `heuristic`. With SUSY it is `undecidable`: the dimension-5 decay `p → K⁺ν̄` is not computed |
 | `gut.proton-lifetime-sk` | dim-6 `τ/B(p→e+π0)` from `M_GUT^4` vs Super-Kamiokande **dataset** | **empirical receipt**. Takenaka et al. Phys. Rev. D 102, 112011 (2020), 90% CL `> 2.4×10³⁴ yr`. Minimal SU(5) **excluded**; MSSM dim-6 **compatible**. Decade envelope for missing matrix elements. Not P3N, not dim-5, not `p→μ+π0`. Domain: `p→e+π0` / dim-6 / Super-K 90% CL. |
 
 ## The two computed theorems
@@ -292,12 +292,11 @@ is unknown). The incomplete encoding fails `gut.sm-embedding` while
 GUT-scale `3/8` still holds. `supersymmetric` stays a knob. Mutants
 are not installed.
 
-`set su5-gut supersymmetric true` flips `gut.coupling-unification`,
-`gut.proton-decay-viable`, and
+`set su5-gut supersymmetric true` flips `gut.coupling-unification` and
 `gut.weinberg-angle-mz` `fails → holds` (as `heuristic`s), because switching the
 beta coefficients from SM to MSSM brings the computed `α_3(M_Z)` and
 `sin²θ_W(M_Z)` into agreement and raises `M_GUT`. The three interval
-cells flip `fails → undecidable`.
+cells and `gut.proton-decay-viable` flip `fails → undecidable`.
 The Super-K cell
 `gut.proton-lifetime-sk` flips `fails → holds` on the empirical axis
 (`excluded → compatible`): the dim-6 `M_GUT^4` envelope sits below the

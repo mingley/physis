@@ -1,7 +1,7 @@
 //! A four-state cycle with uniform stationary mass and unit exit rates.
 //! Two independent jump biases tune dissipation at a fixed observed clock.
 use super::entropy::one_jump_absent_minimum;
-use super::{ONE, ZERO};
+use super::{checked, floor_agrees, ONE, ZERO};
 use crate::Theory;
 use physis_core::assumption::DomainOfValidity;
 use physis_core::claim::{Claim, ClaimClass, Verdict};
@@ -43,6 +43,15 @@ impl ExcursionSquare {
             .iter()
             .position(|s| s.name == name)
             .ok_or_else(|| CoreError::UnknownKnob { name: name.into() })
+    }
+
+    /// Entropy production of this square and the count-only minimum.
+    fn entropy_and_floor(&self) -> (f64, f64) {
+        let (m, u, v) = self.counts();
+        let entropy =
+            4.0 * (u + v).to_f64() * ((2.0 * u.to_f64()).atanh() + (2.0 * v.to_f64()).atanh());
+        let floor = one_jump_absent_minimum(m, Ratio::int(2)).expect("square counts are physical");
+        (entropy, floor)
     }
 
     fn counts(&self) -> (Ratio, Ratio, Ratio) {
@@ -88,9 +97,7 @@ impl Theory for ExcursionSquare {
     fn note(&self) -> String {
         let (m, u, v) = self.counts();
         let current = u + v;
-        let entropy =
-            4.0 * current.to_f64() * ((2.0 * u.to_f64()).atanh() + (2.0 * v.to_f64()).atanh());
-        let floor = one_jump_absent_minimum(m, Ratio::int(2)).expect("square counts are physical");
+        let (entropy, floor) = self.entropy_and_floor();
         format!("P(N>=1)=P(N>=2)={m} E[N]=2 paired_tail_ratio={} winding={current} entropy/excursion~{entropy:.8} minimum/excursion~{floor:.8}", ONE - m)
     }
     fn statement_knobs(&self) -> Option<&'static [&'static str]> {
@@ -117,10 +124,10 @@ impl Theory for ExcursionSquare {
             _ => return Verdict::inapplicable(claim, "claim outside the excursion square"),
         };
         let summary = self.note();
-        if holds {
-            Verdict::holds(claim, summary)
-        } else {
-            Verdict::fails(claim, summary)
-        }
+        let (entropy, floor) = self.entropy_and_floor();
+        let attained = u + v == ZERO || u == v;
+        let agrees =
+            floor_agrees(entropy, floor, attained) && (floor > 0.0) == (Ratio::int(2) * m > ONE);
+        checked(claim, holds, agrees, summary)
     }
 }

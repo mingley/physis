@@ -38,19 +38,35 @@ const MISSING_EQ: &str = "missing e_R";
 /// `Y` itself — be a computation over the representation content, not a stored
 /// table of answers.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-struct WeylField {
+pub(crate) struct WeylField {
     /// Species label.
-    name: &'static str,
+    pub(crate) name: &'static str,
     /// SU(3) representation dimension (3 = (anti)triplet, 1 = singlet).
-    color: i128,
+    pub(crate) color: i128,
     /// SU(2) representation dimension (2 = doublet, 1 = singlet).
-    weak: i128,
+    pub(crate) weak: i128,
     /// Weak hypercharge Y (exact rational; convention `Q = T₃ + Y`).
-    y: Ratio,
+    pub(crate) y: Ratio,
+}
+
+impl WeylField {
+    pub(crate) const fn new(name: &'static str, color: i128, weak: i128, y: Ratio) -> Self {
+        Self {
+            name,
+            color,
+            weak,
+            y,
+        }
+    }
+
+    /// Same representation dimensions and hypercharge, whatever the label.
+    pub(crate) fn same_charges(&self, o: &Self) -> bool {
+        (self.color, self.weak, self.y) == (o.color, o.weak, o.y)
+    }
 }
 
 /// One generation of left-handed Weyl fermions of the Standard Model.
-const SM_WEYL_FIELDS: &[WeylField] = &[
+pub(crate) const SM_WEYL_FIELDS: &[WeylField] = &[
     WeylField {
         name: "Q_L",
         color: 3,
@@ -208,16 +224,15 @@ fn weak_t3_sq_exact(weak_dim: i128) -> Ratio {
     j * (j + Ratio::int(1)) * (Ratio::int(2) * j + Ratio::int(1)) / Ratio::int(3)
 }
 
-/// Exact traces `(Σ T₃², Σ Q²)` over one SM generation, with `Q = T₃ + Y`.
+/// Exact traces `(Σ T₃², Σ Q²)` over `fields`, with `Q = T₃ + Y`.
 ///
 /// Because the SU(5) generators are equally normalized at unification, the
 /// tree-level relation is `sin²θ_W = Tr(T₃²)/Tr(Q²)` over any complete
 /// multiplet. Using `Σ T₃ = 0` per weak multiplet, `Tr(Q²) = Tr(T₃²) + Tr(Y²)`.
-/// The sums are computed from the same `SM_WEYL_FIELDS` the anomalies use.
-pub(crate) fn gut_weinberg_traces_exact() -> Option<(Ratio, Ratio)> {
+pub(crate) fn gut_weinberg_traces_exact(fields: &[WeylField]) -> Option<(Ratio, Ratio)> {
     let mut sum_t3_sq = Ratio::int(0);
     let mut sum_q_sq = Ratio::int(0);
-    for f in SM_WEYL_FIELDS {
+    for f in fields {
         let color = Ratio::int(f.color);
         let t3 = weak_t3_sq_exact(f.weak);
         sum_t3_sq = sum_t3_sq + color * t3;
@@ -229,11 +244,11 @@ pub(crate) fn gut_weinberg_traces_exact() -> Option<(Ratio, Ratio)> {
     Some((sum_t3_sq, sum_q_sq))
 }
 
-/// Trace of electric charge over one SM generation (`Σ colour·weak·Y = ΣY`).
-/// A vanishing `Tr Q` is charge quantization in a GUT: `Q` is a traceless
-/// SU(5) generator, so charges are forced onto a discrete lattice.
-pub(crate) fn gut_trace_charge_exact() -> Ratio {
-    hypercharge_sum_over(SM_WEYL_FIELDS)
+/// Trace of electric charge over `fields` (`Σ colour·weak·Y = ΣY`). It
+/// vanishes on every complete SU(5) multiplet. That alone does not quantize
+/// charge: the anomaly-free SM table has zero trace without any SU(5).
+pub(crate) fn gut_trace_charge_exact(fields: &[WeylField]) -> Ratio {
+    hypercharge_sum_over(fields)
 }
 
 fn anomaly_su3_u1_over(fields: &[WeylField]) -> Ratio {
@@ -764,16 +779,19 @@ impl Theory for StandardModel {
                 }
             }
             claims::THREE_GENERATIONS => {
-                if self.generations == 3 {
+                // Reads a setting back; nothing is computed.
+                let v = if self.generations == 3 {
                     Verdict::holds(claim, "three generations")
                 } else {
                     Verdict::fails(claim,
                         format!("generations = {}, not 3", self.generations),
                     )
-                }
+                };
+                v.asserted()
             }
             claims::NEUTRINO_MASSES => {
-                if self.neutrino_masses {
+                // Reads a setting back; nothing is computed.
+                let v = if self.neutrino_masses {
                     Verdict::holds(claim,
                         "neutrino masses included (beyond the minimal SM, e.g. via a seesaw)",
                     )
@@ -781,7 +799,8 @@ impl Theory for StandardModel {
                     Verdict::fails(claim,
                         "the minimal Standard Model assigns zero mass to all neutrinos",
                     )
-                }
+                };
+                v.asserted()
             }
             claims::CHARGE_QUANTIZATION => match derived_charges(!self.missing_e_r) {
                 Some(q) => {
@@ -1016,11 +1035,11 @@ mod tests {
     fn gut_scale_weinberg_angle_is_three_eighths_in_q() {
         assert_eq!(weak_t3_sq_exact(1), Ratio::int(0));
         assert_eq!(weak_t3_sq_exact(2), Ratio::new(1, 2));
-        let (t3, q2) = gut_weinberg_traces_exact().expect("Tr(Q²) is nonzero");
+        let (t3, q2) = gut_weinberg_traces_exact(SM_WEYL_FIELDS).expect("Tr(Q²) is nonzero");
         assert_eq!(t3, Ratio::int(2));
         assert_eq!(q2, Ratio::new(16, 3));
         assert_eq!(t3 / q2, Ratio::new(3, 8));
-        assert!(gut_trace_charge_exact().is_zero());
+        assert!(gut_trace_charge_exact(SM_WEYL_FIELDS).is_zero());
     }
 
     #[test]

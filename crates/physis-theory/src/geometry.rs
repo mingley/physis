@@ -361,13 +361,15 @@ impl Theory for ObserverGeometry {
                 "observer-geometry is not a worldsheet theory; it has no Polyakov conformal anomaly",
             ),
             claims::OBSERVED_4D => {
-                if self.observed_dim == 4 {
+                // Reads a setting back; nothing is computed.
+                let v = if self.observed_dim == 4 {
                     Verdict::holds(claim, "observed_dim = 4")
                 } else {
                     Verdict::fails(claim,
                         format!("observed_dim = {}", self.observed_dim),
                     )
-                }
+                };
+                v.asserted()
             }
             claims::FERMIONS => Verdict::undecidable(claim,
                 "fermions are *assumed* in the projected spectrum; they are not derived in this encoding",
@@ -404,8 +406,9 @@ impl Theory for ObserverGeometry {
                         .verified_contains_sm()
                         .unwrap_or_default()
                         .join(" ⊃ ");
-                    Verdict::holds(claim,
-                        "Spin(10) is assigned as a derived group and does contain SM — assignment, not a proof",
+                    // The claim says "derived"; the encoding only assigns.
+                    Verdict::undecidable(claim,
+                        "Spin(10) is assigned, not derived; it does contain SM, so the claim is open rather than refuted",
                     )
                     .with_evidence([
                         format!("fibre_dim = {} ≥ {} can host Spin(10)", self.fibre_dim, SPIN10_MIN_FIBRE),
@@ -423,9 +426,11 @@ impl Theory for ObserverGeometry {
             ),
             claims::GRAVITY => Verdict::holds(claim,
                 "a metric sector is part of the scaffold; not derived from a theorem here",
-            ),
+            )
+            .asserted(),
             claims::UNIQUE_VACUUM => {
-                if self.unique_vacuum {
+                // Reads a setting back; nothing is computed.
+                let v = if self.unique_vacuum {
                     Verdict::holds(claim,
                         "uniqueness is an axiom of this program (knob unique_vacuum=true), not a computed theorem",
                     )
@@ -436,7 +441,8 @@ impl Theory for ObserverGeometry {
                     Verdict::fails(claim,
                         "unique_vacuum knob is off; the program has dropped its distinctive demand",
                     )
-                }
+                };
+                v.asserted()
             }
             claims::UV_COMPLETION => Verdict::undecidable(claim,
                 "no quantum construction is encoded; UV completeness is open",
@@ -553,12 +559,12 @@ mod tests {
     fn shrinking_the_fibre_below_ten_starves_the_gauge_assignment() {
         // The toy constraint: Spin(10) needs a fibre of at least 10 dimensions.
         let mut t = ObserverGeometry::default();
-        assert_eq!(verdict(&t, claims::SM_GAUGE), VerdictKind::Holds);
+        assert_eq!(verdict(&t, claims::SM_GAUGE), VerdictKind::Undecidable);
         t.set("fibre_dim", KnobValue::UInt(9)).unwrap();
         assert_eq!(verdict(&t, claims::SM_GAUGE), VerdictKind::Fails);
         // Restoring the minimal fibre restores the (conjectural) assignment.
         t.set("fibre_dim", KnobValue::UInt(10)).unwrap();
-        assert_eq!(verdict(&t, claims::SM_GAUGE), VerdictKind::Holds);
+        assert_eq!(verdict(&t, claims::SM_GAUGE), VerdictKind::Undecidable);
     }
 
     fn kind(t: &dyn Theory, id: &str) -> VerdictKind {
@@ -624,7 +630,7 @@ mod tests {
         assert_eq!(kind(&fork, claims::UNIQUE_VACUUM), VerdictKind::Holds);
         assert_eq!(kind(&fork, claims::GRAVITY), VerdictKind::Holds);
         assert_eq!(kind(&fork, claims::OBSERVED_4D), VerdictKind::Holds);
-        assert_eq!(kind(&og, claims::SM_GAUGE), VerdictKind::Holds);
+        assert_eq!(kind(&og, claims::SM_GAUGE), VerdictKind::Undecidable);
 
         let probes = ObserverGeometry::default().structural_mutations();
         assert!(
@@ -665,8 +671,8 @@ mod tests {
         );
         assert_eq!(
             kind(rebuilt.as_ref(), claims::SM_GAUGE),
-            VerdictKind::Holds,
-            "live Spin(10) assignment still Holds sm-gauge"
+            VerdictKind::Undecidable,
+            "live Spin(10) assignment stays open, not failed"
         );
         assert_eq!(
             kind(rebuilt.as_ref(), claims::UNIQUE_VACUUM),
@@ -675,7 +681,7 @@ mod tests {
         let live_rebuilt = live.reparse_package(&parsed).unwrap();
         assert_eq!(
             kind(live_rebuilt.as_ref(), claims::SM_GAUGE),
-            VerdictKind::Holds
+            VerdictKind::Undecidable
         );
         assert!(
             crate::gut::Su5Gut::default()

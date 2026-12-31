@@ -57,7 +57,8 @@ use physis_numeric::{Interval, Ratio};
 use crate::framework::Theory;
 use crate::gut_threshold::{declared_shift, Bound};
 use crate::rge::GaugeRunning;
-use crate::standard_model::{gut_trace_charge_exact, gut_weinberg_traces_exact};
+use crate::standard_model::{gut_trace_charge_exact, gut_weinberg_traces_exact, SM_WEYL_FIELDS};
+use crate::su5;
 
 /// Relative mismatch the heuristic GQW cell treats as a hit. The empirical
 /// enclosure is sourced PDG input σ, not this 3% folklore band.
@@ -88,6 +89,13 @@ pub const GUT_PROTON_LIFETIME_SK: &str = "gut.proton-lifetime-sk";
 /// missing operator coefficients and hadronic matrix elements; it is
 /// not a remainder certificate.
 const DIM6_LIFETIME_DECADE: f64 = 10.0;
+
+/// Dimension-6 lifetime in `10³¹ yr`, a decade either way.
+fn dim6_envelope(run: &GaugeRunning) -> Interval {
+    let tau = run.dim6_proton_lifetime_units();
+    Interval::from_f64_approx(tau / DIM6_LIFETIME_DECADE)
+        .hull(Interval::from_f64_approx(tau * DIM6_LIFETIME_DECADE))
+}
 
 /// What the interval cells assume beyond one loop.
 const THRESHOLD_ASSUMPTION: &str =
@@ -136,7 +144,13 @@ fn threshold_verdict(
         ));
     }
     let (lo, hi) = (widened.lo.to_f64(), widened.hi.to_f64());
-    let v = if rec.excluded {
+    let v = if !one_loop.contains(Interval::point(nll_x)) {
+        // The centre and the interval are coded separately.
+        Verdict::undecidable(
+            claim,
+            format!("the exact centre {nll_x} is outside its own enclosure {one_loop}; the two evaluations disagree"),
+        )
+    } else if rec.excluded {
         Verdict::fails(
             claim,
             format!("every spectrum in the declared box misses: {observable} in [{lo:.5}, {hi:.5}] is disjoint from the PDG hull"),
@@ -281,6 +295,11 @@ impl Su5Gut {
             missing_10,
             ..Self::default()
         })
+    }
+
+    /// Fermion multiplets of this encoding, built from SU(5) weights.
+    fn fields(&self) -> Vec<crate::standard_model::WeylField> {
+        su5::generation(!self.missing_10)
     }
 
     fn missing_equation() -> String {
@@ -516,40 +535,51 @@ impl Theory for Su5Gut {
     fn evaluate(&self, claim: &Claim) -> Verdict {
         match claim.id_str() {
             GUT_SM_EMBEDDING => match GaugeGroup::su5().verified_contains_sm() {
-                Some(chain) if !self.missing_10 => {
-                    Verdict::holds(claim, "SU(5) ⊃ SU(3)×SU(2)×U(1); one generation = 5̄ ⊕ 10")
-                        .with_evidence([format!("verified chain: {}", chain.join(" ⊃ "))])
+                Some(chain) => {
+                    let (missing, extra) = su5::unmatched(&self.fields(), SM_WEYL_FIELDS);
+                    let evidence = [
+                        format!("verified chain: {}", chain.join(" ⊃ ")),
+                        format!(
+                            "representation content from the weights of the 5: SM fields not supplied = {missing:?}, unmatched components = {extra}"
+                        ),
+                    ];
+                    if missing.is_empty() && extra == 0 {
+                        Verdict::holds(claim, "SU(5) ⊃ SU(3)×SU(2)×U(1); one generation = 5̄ ⊕ 10")
+                    } else if self.missing_10 {
+                        Verdict::fails(
+                            claim,
+                            "missing 10: SM fermions do not fill a complete 5bar + 10",
+                        )
+                    } else {
+                        Verdict::fails(claim, "5bar + 10 does not reproduce one SM generation")
+                    }
+                    .with_evidence(evidence)
                 }
-                Some(_) => Verdict::fails(
-                    claim,
-                    "missing 10: SM fermions do not fill a complete 5bar + 10",
-                )
-                .with_evidence([
-                    "5bar + 10 is the live encoding; missing 10 is not a supersymmetric knob"
-                        .to_string(),
-                ]),
                 None => Verdict::fails(claim, "no verified SM embedding"),
             },
             GUT_CHARGE_QUANTIZATION => {
-                let tr_q = gut_trace_charge_exact();
-                if tr_q.is_zero() {
+                let fields = self.fields();
+                let tr_q = gut_trace_charge_exact(&fields);
+                let charges = su5::electric_charges(&fields);
+                let thirds = charges.iter().all(|q| (*q * Ratio::int(3)).den == 1);
+                let shown: Vec<String> = charges.iter().map(|q| q.to_string()).collect();
+                if tr_q.is_zero() && thirds {
                     Verdict::holds(
                         claim,
-                        "Tr Q = 0 over a complete SU(5) multiplet (ΣY, already the grav anomaly)",
+                        "every charge is a multiple of 1/3, fixed by tracelessness on the 5",
                     )
-                    .with_evidence([
-                        format!("computed Tr Q over one generation = {tr_q} (= ΣY)"),
-                        "Q = T₃ + Y and Σ T₃ = 0, so Tr Q is the gravitational [grav]²U(1) sum already certified as P3N on consistency.anomaly-cancellation; not a second certificate"
-                            .to_string(),
-                    ])
                 } else {
-                    Verdict::fails(
-                        claim,
-                        format!("Tr Q = {tr_q} ≠ 0: charge not quantized by SU(5)"),
-                    )
+                    Verdict::fails(claim, "charges are not multiples of 1/3")
                 }
+                .with_evidence([
+                    format!("Q = T₃ + Y over the fermion multiplets: {}", shown.join(", ")),
+                    format!(
+                        "Tr Q = {tr_q}; the trace alone is the [grav]²U(1) anomaly sum and holds without SU(5)"
+                    ),
+                    "3a + 2b = 0 on the 5 forces the quark hypercharge from the lepton one".to_string(),
+                ])
             }
-            GUT_WEINBERG_ANGLE => match gut_weinberg_traces_exact() {
+            GUT_WEINBERG_ANGLE => match gut_weinberg_traces_exact(&self.fields()) {
                 Some((t3, q2)) => {
                     let s2 = t3 / q2;
                     if s2 == Ratio::new(3, 8) {
@@ -727,19 +757,34 @@ impl Theory for Su5Gut {
                     GaugeRunning::standard_model()
                 };
                 let m_gut = run.unification_scale_gev();
-                if self.supersymmetric {
-                    Verdict::holds(claim,
-                        "SUSY raises M_GUT, pushing p → e⁺π⁰ above current limits (not excluded, not seen)",
+                let rec = EmpiricalReceipt::compare(
+                    dim6_envelope(&run),
+                    &super_kamiokande_proton_lifetime(),
+                );
+                let evidence = [format!(
+                    "computed one-loop M_GUT ≈ {m_gut:.2e} GeV; dimension-6 rate ∝ M_GUT⁻⁴; p → e⁺π⁰ envelope vs Super-K: excluded={} compatible={}",
+                    rec.excluded, rec.compatible
+                )];
+                if rec.excluded {
+                    Verdict::fails(
+                        claim,
+                        "the dimension-6 lifetime is excluded by Super-Kamiokande (τ/B > 2.4×10³⁴ yr)",
                     )
-                    .with_evidence([format!("computed one-loop M_GUT ≈ {m_gut:.2e} GeV")])
+                } else if self.supersymmetric {
+                    // The whole-lifetime claim needs the channel SUSY adds.
+                    Verdict::undecidable(
+                        claim,
+                        "SUSY raises M_GUT past the p → e⁺π⁰ limit, but the dimension-5 decay p → K⁺ν̄ it adds is not computed",
+                    )
+                } else if rec.compatible {
+                    Verdict::holds(claim, "the dimension-6 lifetime is above the Super-Kamiokande limit")
                 } else {
-                    Verdict::fails(claim,
-                        "minimal SU(5) predicts τ_p ~ 10³¹ yr, excluded by Super-Kamiokande (τ > 2.4×10³⁴ yr)",
+                    Verdict::undecidable(
+                        claim,
+                        "the dimension-6 envelope straddles the Super-Kamiokande limit",
                     )
-                    .with_evidence([format!(
-                        "low computed M_GUT ≈ {m_gut:.2e} GeV drives the too-fast decay (rate ∝ M_GUT⁻⁴)"
-                    )])
                 }
+                .with_evidence(evidence)
             }
             GUT_PROTON_LIFETIME_SK => {
                 let run = if self.supersymmetric {
@@ -749,8 +794,7 @@ impl Theory for Su5Gut {
                 };
                 let m_gut = run.unification_scale_gev();
                 let tau_units = run.dim6_proton_lifetime_units();
-                let envelope = Interval::from_f64_approx(tau_units / DIM6_LIFETIME_DECADE)
-                    .hull(Interval::from_f64_approx(tau_units * DIM6_LIFETIME_DECADE));
+                let envelope = dim6_envelope(&run);
                 let dataset = super_kamiokande_proton_lifetime();
                 let rec = EmpiricalReceipt::compare(envelope, &dataset);
                 let evidence = [
@@ -833,7 +877,7 @@ mod tests {
 
     #[test]
     fn weinberg_angle_is_exactly_three_eighths() {
-        let (t3, q2) = gut_weinberg_traces_exact().expect("Tr(Q²) is nonzero");
+        let (t3, q2) = gut_weinberg_traces_exact(SM_WEYL_FIELDS).expect("Tr(Q²) is nonzero");
         assert_eq!((t3, q2), (Ratio::int(2), Ratio::new(16, 3)));
         assert_eq!(t3 / q2, Ratio::new(3, 8));
         let g = Su5Gut::default();
@@ -1265,7 +1309,7 @@ mod tests {
         assert!(u.statistical_nll().is_none());
         assert_eq!(
             verdict(&g, GUT_PROTON_DECAY_VIABLE).kind,
-            VerdictKind::Holds
+            VerdictKind::Undecidable
         );
     }
 
@@ -1277,11 +1321,11 @@ mod tests {
         assert_eq!(v.class, ClaimClass::ModelInternal);
         assert_eq!(v.derivation(), DerivationAssurance::Executed);
         assert_ne!(v.derivation(), DerivationAssurance::CertifiedNumeric);
-        assert!(gut_trace_charge_exact().is_zero());
+        assert!(gut_trace_charge_exact(SM_WEYL_FIELDS).is_zero());
         assert!(
             v.evidence
                 .iter()
-                .any(|e| e.contains("consistency.anomaly-cancellation")),
+                .any(|e| e.contains("anomaly sum and holds without SU(5)")),
             "Tr Q must admit it is the grav anomaly, not a second P3N: {:?}",
             v.evidence
         );
@@ -1301,14 +1345,15 @@ mod tests {
         );
         assert_eq!(verdict(&g, GUT_WEINBERG_ANGLE_MZ).kind, VerdictKind::Fails);
 
-        // The knob → verdict diff: SUSY flips both to holds (as heuristics).
+        // SUSY lifts the coupling miss. The proton lifetime becomes open, not
+        // safe: dimension-5 decay is not computed.
         g.set("supersymmetric", KnobValue::Bool(true)).unwrap();
         let u = verdict(&g, GUT_COUPLING_UNIFICATION);
         assert_eq!(u.kind, VerdictKind::Holds);
         assert_eq!(u.class, ClaimClass::Heuristic);
         assert_eq!(
             verdict(&g, GUT_PROTON_DECAY_VIABLE).kind,
-            VerdictKind::Holds
+            VerdictKind::Undecidable
         );
         assert_eq!(verdict(&g, GUT_WEINBERG_ANGLE_MZ).kind, VerdictKind::Holds);
     }
@@ -1398,7 +1443,7 @@ mod tests {
         assert!(
             v.evidence
                 .iter()
-                .any(|e| e.contains("5bar + 10") || e.contains("missing 10")),
+                .any(|e| e.contains("Q_L") && e.contains("e_R^c")),
             "got {:?}",
             v.evidence
         );

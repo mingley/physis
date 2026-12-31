@@ -38,6 +38,7 @@ pub mod solid;
 pub mod special_relativity;
 pub mod standard_model;
 pub mod strings;
+mod su5;
 pub mod target;
 pub mod thermo;
 

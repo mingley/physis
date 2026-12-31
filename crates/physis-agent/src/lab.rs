@@ -9418,8 +9418,9 @@ mod tests {
             .unwrap_or(rest.len());
         let missing_block = &rest[..end];
         assert!(
-            missing_block.contains("empirical.sm-gauge") && missing_block.contains("holds → fails"),
-            "add-missing-spin10 must flip sm-gauge holds to fails: {missing_block}"
+            missing_block.contains("empirical.sm-gauge")
+                && missing_block.contains("undecidable → fails"),
+            "add-missing-spin10 must flip sm-gauge undecidable to fails: {missing_block}"
         );
         assert!(
             !missing_block.contains("predictivity.unique-vacuum"),
@@ -9434,7 +9435,7 @@ mod tests {
         let live = lab.theory("observer-geometry").unwrap();
         assert!(
             live.evaluate_all().iter().any(|(c, v)| {
-                c.id_str() == "empirical.sm-gauge" && v.kind == VerdictKind::Holds
+                c.id_str() == "empirical.sm-gauge" && v.kind == VerdictKind::Undecidable
             }),
             "IR mutant must not be installed"
         );
@@ -9467,7 +9468,8 @@ mod tests {
         });
         assert_eq!(fibre.exit_code(), 0, "{}", fibre.text());
         assert!(
-            fibre.text().contains("empirical.sm-gauge") && fibre.text().contains("holds → fails"),
+            fibre.text().contains("empirical.sm-gauge")
+                && fibre.text().contains("undecidable → fails"),
             "fibre_dim still starves Spin(10): {}",
             fibre.text()
         );

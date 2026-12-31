@@ -194,6 +194,19 @@ impl KleinGordonField {
             .fold(f64::INFINITY, f64::min)
     }
 
+    /// Coupling between sites `d` apart, in units of `1/a²`: the Fourier
+    /// coefficient of the lattice symbol.
+    fn coupling(&self, d: u32) -> f64 {
+        const M: u32 = 16;
+        (0..M)
+            .map(|m| {
+                let ka = 2.0 * PI * f64::from(m) / f64::from(M);
+                self.stencil(ka, 1.0) * (f64::from(d) * ka).cos()
+            })
+            .sum::<f64>()
+            / f64::from(M)
+    }
+
     /// Speed of the signal front in the continuum limit: `v² = (ω²(k) − ω²(0))/k²`
     /// as `a → 0`. The front is set by the highest derivatives alone, so the
     /// mass term drops out for either sign.
@@ -499,6 +512,7 @@ impl Theory for KleinGordonField {
         match claim.id_str() {
             FINITE_MODES => {
                 Verdict::holds(claim, format!("{} normal modes on the lattice", self.sites))
+                    .asserted()
             }
             DISPERSION => {
                 let err = self.long_wavelength_rel_error();
@@ -563,7 +577,8 @@ impl Theory for KleinGordonField {
                 .with_evidence([group])
             }
             LOCAL => {
-                if self.next_nearest {
+                let far = self.coupling(2).abs().max(self.coupling(3).abs());
+                if far > 1e-9 {
                     Verdict::fails(
                         claim,
                         "next-nearest stencil: the coupling is not nearest-neighbour",
@@ -571,6 +586,12 @@ impl Theory for KleinGordonField {
                 } else {
                     Verdict::holds(claim, "nearest-neighbour Laplacian: the coupling is local")
                 }
+                .with_evidence([format!(
+                    "coupling × a² at distance 1, 2, 3 = {:.3}, {:.3}, {:.3}",
+                    self.coupling(1),
+                    self.coupling(2),
+                    self.coupling(3)
+                )])
             }
             SECOND_ORDER => {
                 let p = self.convergence_order();
@@ -1021,7 +1042,8 @@ impl Theory for DiracFermion {
             FINITE_MODES => Verdict::holds(
                 claim,
                 format!("{} Dirac momenta on the lattice", self.sites),
-            ),
+            )
+            .asserted(),
             DISPERSION => {
                 let err = self.long_wavelength_rel_error();
                 if err < 0.05 {

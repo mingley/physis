@@ -878,7 +878,8 @@ impl Theory for StringTheory {
         let w = self.build_world();
         match claim.id_str() {
             claims::SPACETIME_STRUCTURE => {
-                if w.spacetime.structurally_ok() && self.extra() >= 0 {
+                // Reads a setting back; nothing is computed.
+                let v = if w.spacetime.structurally_ok() && self.extra() >= 0 {
                     Verdict::holds(claim, "dim, signature, and compact extras are consistent")
                 } else {
                     Verdict::fails(claim, "spacetime numbers do not fit together").with_evidence([
@@ -889,7 +890,8 @@ impl Theory for StringTheory {
                             self.observed_dim
                         ),
                     ])
-                }
+                };
+                v.asserted()
             }
             claims::CRITICAL_DIMENSION => {
                 let crit = self.kind.critical_dim();
@@ -918,8 +920,9 @@ impl Theory for StringTheory {
                 }
             }
             claims::SUSY_CONSTRUCTION => {
+                // Reads a setting back; nothing is computed.
                 let req = self.kind.requires_susy();
-                if self.supersymmetry == req {
+                let v = if self.supersymmetry == req {
                     Verdict::holds(
                         claim,
                         if req {
@@ -938,7 +941,8 @@ impl Theory for StringTheory {
                         claim,
                         "bosonic string with supersymmetry switched on is a different theory",
                     )
-                }
+                };
+                v.asserted()
             }
             claims::NO_TACHYON => {
                 let m2 = self.ground_state_mass_squared();
@@ -1062,14 +1066,16 @@ impl Theory for StringTheory {
                 }
             },
             claims::OBSERVED_4D => {
-                if self.observed_dim == 4 {
+                // Reads a setting back; nothing is computed.
+                let v = if self.observed_dim == 4 {
                     Verdict::holds(claim, "observed_dim = 4")
                 } else {
                     Verdict::fails(
                         claim,
                         format!("observed_dim = {}, not 4", self.observed_dim),
                     )
-                }
+                };
+                v.asserted()
             }
             claims::HIDDEN_EXTRA_DIMS => {
                 let extra = self.extra();
@@ -1102,11 +1108,13 @@ impl Theory for StringTheory {
                 }
             }
             claims::FERMIONS => {
-                if w.spectrum.has_fermions() {
+                // Reads a setting back; nothing is computed.
+                let v = if w.spectrum.has_fermions() {
                     Verdict::holds(claim, "fermions present in projected spectrum")
                 } else {
                     Verdict::fails(claim, "bosonic string projection has no fermions")
-                }
+                };
+                v.asserted()
             }
             claims::SM_GAUGE => {
                 let e = w.gauge.sm_embed();

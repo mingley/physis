@@ -1,7 +1,7 @@
 //! Pairwise equilibrium fits and joint dissipation detection on a four-state ring.
 
 use super::equilibrium::{equilibrium_fit, EquilibriumFit};
-use super::{ONE, ZERO};
+use super::{checked, ONE, ZERO};
 use crate::Theory;
 use physis_core::assumption::DomainOfValidity;
 use physis_core::claim::{Claim, ClaimClass, Verdict};
@@ -52,6 +52,13 @@ impl ExcursionRing {
             .iter()
             .position(|w| w.name == name)
             .ok_or_else(|| CoreError::UnknownKnob { name: name.into() })
+    }
+
+    /// Entropy production per excursion of this ring. Each of the four sites
+    /// is visited once per excursion on average; opposite jumps balance.
+    fn entropy(&self) -> f64 {
+        let [a, b, c] = self.weights.map(|w| w as f64);
+        4.0 * (a - b) / (a + b + c) * (a / b).ln()
     }
 
     fn observation(&self, claim: &str) -> (bool, String) {
@@ -140,10 +147,38 @@ impl Theory for ExcursionRing {
             return Verdict::inapplicable(claim, "claim outside the excursion ring");
         }
         let (holds, summary) = self.observation(claim.id_str());
-        if holds {
-            Verdict::holds(claim, summary)
-        } else {
-            Verdict::fails(claim, summary)
+        // Both claims say the counts force dissipation, so a ring in detailed
+        // balance can never satisfy them.
+        let entropy = self.entropy();
+        checked(
+            claim,
+            holds,
+            !holds || entropy > 0.0,
+            format!("{summary} entropy/excursion~{entropy:.8}"),
+        )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn entropy_matches_the_sum_over_directed_edges() {
+        for weights in [[1, 1, 1], [1, 3, 1], [5, 2, 4], [8, 1, 3]] {
+            let total: u64 = weights.iter().sum();
+            // Jump by 1, 3 or 2 sites; visits to each site are one per excursion.
+            let p = [0, weights[0], weights[2], weights[1]].map(|w| w as f64 / total as f64);
+            let mut sum = 0.0;
+            for i in 0..4_usize {
+                for j in 0..4_usize {
+                    if i != j {
+                        let (out, back) = (p[(j + 4 - i) % 4], p[(i + 4 - j) % 4]);
+                        sum += out * (out / back).ln();
+                    }
+                }
+            }
+            assert!((sum - ExcursionRing { weights }.entropy()).abs() < 1e-12);
         }
     }
 }

@@ -26,6 +26,21 @@ The project keeps `unsafe`-free pure Rust and honest epistemic tags.
 
 ### Theory
 
+- **Second pass over claims that could not fail.** `gut.sm-embedding`,
+  `gut.charge-quantization` and `gut.weinberg-angle` read the SM table or a
+  flag; they now use a generation built from the weights of the SU(5) `5`.
+  `gut.proton-decay-viable` held for supersymmetric SU(5) although
+  dimension-5 decay is not computed; it is now `undecidable`.
+  `empirical.sm-gauge` on observer-geometry held for a gauge group the
+  encoding assigns while the claim says derived; it is now `undecidable`.
+  The excursion claims compare their count formulas with the chain's own
+  entropy production, and the GUT interval cells check that the exact
+  centre lies in its enclosure. Two-loop beta tables are tested against the
+  field content. `field.local` reads the stencil's Fourier coefficients.
+  Verdicts that only read back a setting (observed dimension, generation
+  count, supersymmetry flags, Turing-machine tape, plaquette stencil and
+  similar) are tagged `asserted`.
+
 - **Claims must notice broken physics.** A mutation sweep over the
   theory sources found verdicts that never changed. Corrected physics:
   the SU(2) strong-coupling tension used `β/8` instead of `β/4`;

@@ -433,6 +433,145 @@ impl GaugeRunning {
 mod tests {
     use super::*;
 
+    /// A representation: colour and weak dimensions, hypercharge, copies.
+    type Rep = (i128, i128, Ratio, i128);
+
+    /// One- and two-loop gauge coefficients from the field content
+    /// (Machacek and Vaughn 1983), GUT-normalized U(1).
+    fn betas(susy: bool, fermions: &[Rep], scalars: &[Rep]) -> ([Ratio; 3], [[Ratio; 3]; 3]) {
+        let int = Ratio::int;
+        let adj = [int(0), int(2), int(3)];
+        let casimir = |(c, w, y, _): Rep| {
+            [
+                Ratio::new(3, 5) * y * y,
+                if w == 2 { Ratio::new(3, 4) } else { int(0) },
+                if c == 3 { Ratio::new(4, 3) } else { int(0) },
+            ]
+        };
+        // S_i = C_i · dim R / dim G.
+        let dim = [int(1), int(3), int(8)];
+        // (per-multiplet b, own-Casimir and cross-Casimir two-loop weights)
+        let (gauge1, gauge2) = if susy {
+            (int(-3), int(-6))
+        } else {
+            (Ratio::new(-11, 3), Ratio::new(-34, 3))
+        };
+        let f = if susy {
+            (int(1), int(2), int(4))
+        } else {
+            (Ratio::new(2, 3), Ratio::new(10, 3), int(2))
+        };
+        let s = (Ratio::new(1, 3), Ratio::new(2, 3), int(4));
+        let mut b = [int(0); 3];
+        let mut b2 = [[int(0); 3]; 3];
+        for i in 0..3 {
+            b[i] = gauge1 * adj[i];
+            b2[i][i] = gauge2 * adj[i] * adj[i];
+        }
+        for (reps, (one, own, cross)) in [(fermions, f), (scalars, s)] {
+            for &rep in reps {
+                let cas = casimir(rep);
+                let size = int(rep.0 * rep.1 * rep.3);
+                for i in 0..3 {
+                    let index = cas[i] * size / dim[i];
+                    b[i] = b[i] + one * index;
+                    b2[i][i] = b2[i][i] + own * adj[i] * index;
+                    for j in 0..3 {
+                        b2[i][j] = b2[i][j] + cross * cas[j] * index;
+                    }
+                }
+            }
+        }
+        (b, b2)
+    }
+
+    #[test]
+    fn beta_tables_follow_from_the_field_content() {
+        let mut matter: Vec<Rep> = crate::standard_model::SM_WEYL_FIELDS
+            .iter()
+            .map(|f| (f.color, f.weak, f.y, 3))
+            .collect();
+        let doublet = |n| (1, 2, Ratio::new(1, 2), n);
+        let check = |run: GaugeRunning, one: [Ratio; 3], (b, b2): ([Ratio; 3], [[Ratio; 3]; 3])| {
+            assert_eq!(b, one);
+            for i in 0..3 {
+                assert!((run.b[i] - b[i].to_f64()).abs() < 1e-12);
+                for j in 0..3 {
+                    let (got, want) = (run.b2[i][j], b2[i][j].to_f64());
+                    assert!(
+                        (got - want).abs() < 1e-12,
+                        "b[{i}][{j}] = {got}, want {want}"
+                    );
+                }
+            }
+        };
+        check(
+            GaugeRunning::standard_model(),
+            SM_ONE_LOOP_B,
+            betas(false, &matter, &[doublet(1)]),
+        );
+        matter.push(doublet(2));
+        check(
+            GaugeRunning::mssm(),
+            MSSM_ONE_LOOP_B,
+            betas(true, &matter, &[]),
+        );
+    }
+
+    #[test]
+    fn two_loop_integrator_reduces_to_one_loop_and_is_fourth_order() {
+        for mut run in [GaugeRunning::standard_model(), GaugeRunning::mssm()] {
+            // All two-loop terms act the same way as a positive beta.
+            let y = run.inv_alpha_mz;
+            let one = -run.b[0] / (2.0 * PI);
+            assert!(run.two_loop_deriv(y)[0] < one);
+            // Halving an RK4 step divides the local-to-global error by 2⁴.
+            let go = |n: u32| (0..n).fold(y, |v, _| run.rk4_step(v, 32.0 / f64::from(n)))[2];
+            let order = ((go(2) - go(4)) / (go(4) - go(8))).abs().log2();
+            assert!((3.0..5.5).contains(&order), "order {order}");
+            run.b2 = [[0.0; 3]; 3];
+            let (t, a12, a3) = run.two_loop_crossing();
+            assert!((t - run.unification_log()).abs() < 1e-6);
+            assert!((a12 - run.alpha_gut_inv()).abs() < 1e-6);
+            assert!((a3 - run.inv_alpha_at(2, t)).abs() < 1e-6);
+        }
+    }
+
+    #[test]
+    fn a_positive_shift_lowers_both_predictions() {
+        let run = GaugeRunning::mssm();
+        let at = |s: i128| Interval::point(Ratio::int(s));
+        let below = |a: Interval, b: Interval| a.hi < b.lo;
+        assert!(below(
+            run.predicted_alpha3_mz_shifted_interval(at(1)),
+            run.predicted_alpha3_mz_shifted_interval(at(0))
+        ));
+        assert!(below(
+            run.predicted_inv_alpha_em_mz_shifted_interval(at(1)),
+            run.predicted_inv_alpha_em_mz_shifted_interval(at(0))
+        ));
+    }
+
+    #[test]
+    fn dimension_six_lifetime_scales_as_the_fourth_power() {
+        for run in [GaugeRunning::standard_model(), GaugeRunning::mssm()] {
+            let slope =
+                run.dim6_proton_lifetime_units().ln() / (run.unification_scale_gev() / 1.0e14).ln();
+            assert!((slope - 4.0).abs() < 1e-9, "{slope}");
+        }
+    }
+
+    #[test]
+    fn gqw_scale_is_where_all_three_lines_meet() {
+        for run in [GaugeRunning::standard_model(), GaugeRunning::mssm()] {
+            let s2 = run.predicted_sin2_mz();
+            let inv_em = inverse_alpha_em_mz().value();
+            let start = [0.6 * (1.0 - s2) * inv_em, s2 * inv_em, run.inv_alpha_mz[2]];
+            let at = |i: usize| start[i] - run.b[i] / (2.0 * PI) * run.gqw_log();
+            assert!((at(0) - at(1)).abs() < 1e-9 && (at(1) - at(2)).abs() < 1e-9);
+        }
+    }
+
     #[test]
     fn two_loop_mssm_unifies_far_better_than_the_sm() {
         let sm = GaugeRunning::standard_model();

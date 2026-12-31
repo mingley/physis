@@ -720,24 +720,28 @@ impl Theory for TuringMachine {
                 }
             }
             TURING_COMPLETE => {
-                if self.unbounded() {
+                // Reads a setting back; nothing is computed.
+                let v = if self.unbounded() {
                     Verdict::holds(claim, "an unbounded-tape Turing machine is Turing complete")
                 } else {
                     Verdict::fails(
                         claim,
                         "a bounded-tape machine is a finite automaton, not Turing complete",
                     )
-                }
+                };
+                v.asserted()
             }
             DETERMINISTIC => {
-                if self.nondeterministic {
+                // Reads a setting back; nothing is computed.
+                let v = if self.nondeterministic {
                     Verdict::fails(
                         claim,
                         "nondeterministic transition relation: multiple next configurations",
                     )
                 } else {
                     Verdict::holds(claim, "single-valued transition function")
-                }
+                };
+                v.asserted()
             }
             P_EQUALS_NP => Verdict::undecidable(
                 claim,
@@ -757,14 +761,16 @@ impl Theory for TuringMachine {
                 }
             }
             RESOURCE_BOUNDED => {
-                if self.unbounded() {
+                // Reads a setting back; nothing is computed.
+                let v = if self.unbounded() {
                     Verdict::fails(
                         claim,
                         "no a priori resource bound on an unbounded-tape machine",
                     )
                 } else {
                     Verdict::holds(claim, format!("bounded by {} tape cells", self.tape_bound))
-                }
+                };
+                v.asserted()
             }
             FEASIBLE_DECISION => {
                 if self.unbounded() {

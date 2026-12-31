@@ -19,6 +19,30 @@ use physis_numeric::Ratio;
 use crate::framework::Theory;
 
 const ONE: Ratio = Ratio::int(1);
+
+/// The count formulas and the entropy production of the actual chain are coded
+/// separately. A floor above the chain's own entropy, or a verdict on
+/// attainment that the two numbers contradict, means one of them is wrong.
+fn floor_agrees(entropy: f64, floor: f64, attained: bool) -> bool {
+    let tol = 1e-7 * entropy.abs().max(1e-6);
+    let close = (entropy - floor).abs() <= tol;
+    entropy >= floor - tol && close == attained
+}
+
+/// Verdict on a chain, withheld when its two evaluations disagree.
+fn checked(claim: &Claim, holds: bool, agrees: bool, summary: String) -> Verdict {
+    if !agrees {
+        Verdict::undecidable(
+            claim,
+            format!("count statistics contradict the chain's own entropy production: {summary}"),
+        )
+    } else if holds {
+        Verdict::holds(claim, summary)
+    } else {
+        Verdict::fails(claim, summary)
+    }
+}
+
 const ZERO: Ratio = Ratio::int(0);
 const SPECS: &[KnobSpec] = &[
     KnobSpec {
@@ -241,10 +265,7 @@ impl Theory for ExcursionNetwork {
             MEAN_MATCH => counts.mean_matches(),
             _ => return Verdict::inapplicable(claim, "claim outside the excursion model"),
         };
-        if holds {
-            Verdict::holds(claim, counts.summary())
-        } else {
-            Verdict::fails(claim, counts.summary())
-        }
+        let agrees = floor_agrees(counts.entropy, counts.floor_display(), counts.attains_floor);
+        checked(claim, holds, agrees, counts.summary())
     }
 }

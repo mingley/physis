@@ -515,18 +515,22 @@ impl Theory for GeneralRelativity {
                 }
             }
             claims::OBSERVED_4D => {
-                if self.dim == 4 {
+                // Reads a setting back; nothing is computed.
+                let v = if self.dim == 4 {
                     Verdict::holds(claim, "D=4")
                 } else {
                     Verdict::fails(claim, format!("D={}, not 4", self.dim))
-                }
+                };
+                v.asserted()
             }
             claims::GRAVITY => {
-                if self.brans_dicke {
+                // Reads a setting back; nothing is computed.
+                let v = if self.brans_dicke {
                     Verdict::holds(claim, "Brans-Dicke scalar-tensor gravity")
                 } else {
                     Verdict::holds(claim, "Einstein-Hilbert gravity")
-                }
+                };
+                v.asserted()
             }
             claims::FERMIONS | claims::SM_GAUGE => {
                 Verdict::fails(claim, "GR has no Standard Model matter content").asserted()

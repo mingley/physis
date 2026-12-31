@@ -102,14 +102,15 @@ forks the bound (`add-kt` / `add-demon`) so `info.landauer-cost` `holds → fail
 
 The `su5-gut` theory mechanizes "accommodate vs derive" with real stakes:
 embedding one SM generation in a complete SU(5) multiplet **derives** charge
-quantization (`Tr Q = 0`) and `sin²θ_W = 3/8` as computed theorems.
+quantization (all charges in thirds) and `sin²θ_W = 3/8` as computed theorems.
 `hypothesize su5-gut` forks a missing 10 as IR, not the `supersymmetric` knob.
 Running that `3/8` down to `M_Z` (Georgi–Quinn–Weinberg, `α_em` and `α_s` only)
 **fails** for minimal SU(5) (`≈0.207` vs measured `0.231`) and holds for the
 MSSM. Minimal SU(5) is honestly **falsified** — it `fails`
 `gut.coupling-unification`, `gut.weinberg-angle-mz`, and
-`gut.proton-decay-viable` (excluded by Super-Kamiokande), which a
-`supersymmetric` knob revives as heuristics. The empirical sibling
+`gut.proton-decay-viable` (excluded by Super-Kamiokande). A
+`supersymmetric` knob revives the first two as heuristics and leaves the
+proton lifetime undecidable. The empirical sibling
 `gut.proton-lifetime-sk` compares the dim-6 `M_GUT^4` scaling to the
 registered Super-K `p→e+π0` Dataset (Takenaka et al. 2020): minimal SU(5)
 is **excluded**; MSSM dim-6 is **compatible**. That is not P3N. The PDG
