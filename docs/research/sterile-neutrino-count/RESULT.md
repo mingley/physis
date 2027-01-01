@@ -32,8 +32,12 @@ these assignments is claimed to be a viable model.
    assignments. The smallest case has every Standard Model charge equal to
    `±1`.
 
-3. **Most assignments need four or more.** Among the 261,958,503 assignments
-   with coprime charges up to 10, 21.6% can be completed with three or fewer.
+3. **Most assignments need exactly four, often with enormous charges.** Among
+   the 261,958,503 assignments with coprime charges up to 10, 21.6% can be
+   completed with three or fewer, 6.0% need five, and 69.9% need exactly
+   four. For 2.5% the answer is still open. Some four-neutrino completions
+   need charges more than 1,000 digits long, though every Standard Model
+   charge is at most 10.
 
 4. **The published counts reproduce and extend.** All 40 numbers in tables 2
    and 3 of [arXiv:1812.04602](https://arxiv.org/abs/1812.04602) match. Six
@@ -91,19 +95,57 @@ Coprime Standard Model charges with `Qmax = 10`, zero assignment excluded:
 | 1 | 585,094 | 0.22% |
 | 2 | 5,092,772 | 1.94% |
 | 3 | 50,961,475 | 19.45% |
-| 4 | 168,056,164 | 64.15% |
+| 4 | 183,163,621 | 69.92% |
 | 5 | 15,639,292 | 5.97% |
-| 4 or 5, undecided | 21,599,907 | 8.25% |
+| 4 or 5, undecided | 6,492,450 | 2.48% |
 
-Zero to three are decided with no bound on the neutrino charges. The
-undecided row has no congruence obstruction modulo 27, but the bounded search found
-no four charges. It is not evidence that five are needed. The `B-L`
-example shows how large the smallest solution can be.
+Zero to three are decided with no bound on the neutrino charges. Five means
+the modulo 27 rule excludes four. Four means a witness was found and checked
+in exact integers. It was found in one of three stages, as the next
+section describes.
 
 Of the 50,961,475 assignments needing exactly three, only 12,896,598 have a
 completion with neutrino charges at most 10. A scan that applies the same
 bound to neutrinos misses the rest. The largest charge that any of them
 needs or allows is 201.
+
+## Settling four against five
+
+After the congruence test, 21,599,907 assignments (14,958 residuals) were
+undecided. Three searches, each finding charges the previous one misses:
+
+| search | what is bounded | assignments settled | residuals |
+|---|---|---:|---:|
+| pair sums up to 60, differences up to 2,000 | all four charges, roughly | 168,056,164 | before this table |
+| one charge up to 10,000, three unbounded | the smallest charge | 6,318,534 | 5,679 |
+| pair sums up to 3,000, differences unbounded | one pair sum | 8,788,923 | 7,733 |
+| still undecided | | 6,492,450 | 1,546 |
+
+- **One charge fixed.** For each `w`, the other three charges come from
+  factoring `(x+y)(y+z)(z+x) = ((a-w)³ - b + w³)/3`, so they are unbounded.
+  No undecided residual has a solution with its smallest charge at most 100.
+  The smallest found has smallest charge 221:
+  `{-328, -328, 221, 391}` with sum -44 and cube sum -4772.
+- **One pair sum fixed.** For pair sums `P` and `a - P`, the cube condition is
+  a binary quadratic form `P m² + (a-P) n² = R`. PARI's `qfbsolve` and the
+  Pell automorphisms give all its solutions for each `P`. The largest witness
+  has 1,218 digits. This stage runs outside Rust
+  ([pair_pell.py](pair_pell.py)), and each witness is checked in exact
+  integers before it counts. It found four for all 200 residuals already
+  settled by the previous stage that were tried as a control.
+
+The 1,546 left are not spread evenly: 1,248 have `|A| ≤ 10`, and most have
+`A ≡ 1, 2, 4 (mod 9)`. A sample of 323 was searched with pair sums up to 20,000
+and none was settled. No local obstruction explains them:
+
+- four charges reach every such residual modulo `2^14` and `3^9`;
+- they also reach every residual modulo each prime up to 97.
+
+Two explanations remain. The solutions may be astronomically large, as the
+1,218-digit witnesses suggest, or there may be a global obstruction such as
+an integral Brauer–Manin obstruction on the cubic surface
+`x³ + y³ + z³ + (a-x-y-z)³ = b`. A first test with the quaternion algebra
+`(-3a(a³-4b), x+y)` does not obstruct. This is the open question.
 
 ## Proofs
 
@@ -145,7 +187,20 @@ hence integer charges. The next one has 19-digit charges.
 
 ## What is and is not new
 
-Web searches, including arXiv listings, on 2026-12-31 found
+On 2027-01-01 every paper INSPIRE lists as citing arXiv:0706.0473 (147),
+hep-ph/0510181 (103), arXiv:2012.04139 (9) or arXiv:1812.04602 (127) was
+screened by title and abstract. The screen looked for four neutrinos,
+minimum neutrino counts, sums of cubes and integer solutions. None reports
+an integer four-neutrino `B-L` solution, a minimum neutrino count, or a
+modulo 27 rule. The closest is
+[arXiv:1907.10018](https://arxiv.org/abs/1907.10018), which uses four
+neutrinos with `B-L` charges `-2, -2, (1 ± √17)/2`, which are irrational.
+Recent work on integral Hasse failures for cubic surfaces
+([arXiv:2311.10008](https://arxiv.org/abs/2311.10008),
+[arXiv:2407.16315](https://arxiv.org/abs/2407.16315)) treats diagonal and
+Markoff-type surfaces, not this one.
+
+Earlier web searches, including arXiv listings, on 2026-12-31 found
 no earlier integer four-neutrino `B-L` solution, no modulo 27 obstruction for
 sterile neutrinos, no classification by minimum number, and no counts beyond
 `Qmax = 10`. That is a limited search, not proof of priority.
@@ -164,7 +219,7 @@ The published wording was read through an automated page reader, not from
 the typeset PDF. Check the passage on `N_R = 4` before citing the
 counterexample against it.
 
-Open here: whether every undecided residual admits four charges.
+Open here: whether the remaining 1,546 residuals admit four charges.
 
 ## Replay
 
@@ -174,4 +229,9 @@ cargo run --release -p physis-theory --example anomaly_atlas -- atlas 16
 cargo run --release -p physis-theory --example anomaly_atlas -- singlets 10
 cargo run --release -p physis-theory --example anomaly_atlas -- four 3 3 20000
 cargo run --release -p physis-theory --example anomaly_atlas -- four 15 135 100
+cargo run --release -p physis-theory --example anomaly_atlas -- sweep 10 10000 > sweep.txt
+grep unresolved sweep.txt | python3 -I docs/research/sterile-neutrino-count/pair_pell.py 3000
 ```
+
+The sweep takes about seven minutes on four cores. The Pell stage takes
+about three minutes when the input is split across four processes.

@@ -287,9 +287,15 @@ fn exact_sqrt(n: i128) -> Option<i64> {
 
 /// Two integers with this sum and product.
 fn pair(sum: i64, product: i128) -> Option<(i64, i64)> {
-    let r = exact_sqrt(sum as i128 * sum as i128 - 4 * product)?;
+    let (sum, r) = (
+        sum as i128,
+        exact_sqrt(sum as i128 * sum as i128 - 4 * product)? as i128,
+    );
     // r² ≡ sum² (mod 4), so the halves are integers.
-    Some(((sum - r) / 2, (sum + r) / 2))
+    Some((
+        i64::try_from((sum - r) / 2).ok()?,
+        i64::try_from((sum + r) / 2).ok()?,
+    ))
 }
 
 /// Every integer triple with sum `a` and cube sum `b`, sorted.
@@ -379,6 +385,167 @@ pub fn find_four(a: i64, b: i64, pmax: i64, mmax: i64) -> Option<[i64; 4]> {
         }
     }
     None
+}
+
+fn mul_mod(a: u64, b: u64, m: u64) -> u64 {
+    (a as u128 * b as u128 % m as u128) as u64
+}
+
+fn pow_mod(mut b: u64, mut e: u64, m: u64) -> u64 {
+    let mut r = 1 % m;
+    while e > 0 {
+        if e & 1 == 1 {
+            r = mul_mod(r, b, m);
+        }
+        b = mul_mod(b, b, m);
+        e >>= 1;
+    }
+    r
+}
+
+/// Deterministic Miller-Rabin for every `u64`.
+fn is_prime(n: u64) -> bool {
+    if n < 2 {
+        return false;
+    }
+    for p in [2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37] {
+        if n % p == 0 {
+            return n == p;
+        }
+    }
+    let (mut d, mut r) = (n - 1, 0);
+    while d % 2 == 0 {
+        d /= 2;
+        r += 1;
+    }
+    'witness: for a in [2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37] {
+        let mut x = pow_mod(a, d, n);
+        if x == 1 || x == n - 1 {
+            continue;
+        }
+        for _ in 1..r {
+            x = mul_mod(x, x, n);
+            if x == n - 1 {
+                continue 'witness;
+            }
+        }
+        return false;
+    }
+    true
+}
+
+fn gcd(mut a: u64, mut b: u64) -> u64 {
+    while b != 0 {
+        (a, b) = (b, a % b);
+    }
+    a
+}
+
+/// A nontrivial factor of an odd composite `n` (Pollard rho, Brent).
+fn rho(n: u64) -> u64 {
+    for c in 1.. {
+        let f = |x: u64| (mul_mod(x, x, n) + c) % n;
+        let (mut x, mut y, mut d) = (2u64, 2u64, 1u64);
+        while d == 1 {
+            x = f(x);
+            y = f(f(y));
+            d = gcd(x.abs_diff(y), n);
+        }
+        if d != n {
+            return d;
+        }
+    }
+    unreachable!()
+}
+
+fn factor_into(n: u64, out: &mut Vec<u64>) {
+    if n == 1 {
+        return;
+    }
+    if is_prime(n) {
+        out.push(n);
+        return;
+    }
+    for p in [2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37] {
+        if n % p == 0 {
+            out.push(p);
+            return factor_into(n / p, out);
+        }
+    }
+    let d = rho(n);
+    factor_into(d, out);
+    factor_into(n / d, out);
+}
+
+/// Every positive divisor of `n > 0`.
+fn divisors(n: u64) -> Vec<u64> {
+    let mut primes = Vec::new();
+    factor_into(n, &mut primes);
+    primes.sort_unstable();
+    let mut divs = vec![1u64];
+    let mut i = 0;
+    while i < primes.len() {
+        let p = primes[i];
+        let k = primes[i..].iter().take_while(|&&q| q == p).count();
+        let len = divs.len();
+        let mut pk = 1;
+        for _ in 0..k {
+            pk *= p;
+            for j in 0..len {
+                divs.push(divs[j] * pk);
+            }
+        }
+        i += k;
+    }
+    divs
+}
+
+/// Four integers with sum `a` and cube sum `b`, one of them `|w| <= wmax`.
+///
+/// For each `w` the other three are found by factoring
+/// `(x+y)(y+z)(z+x) = ((a-w)³ - b + w³)/3`, so they are unbounded: the
+/// search is exhaustive over `w` alone. Returns `None` if a product would
+/// leave the `u64` range.
+pub fn sweep_four(a: i64, b: i64, wmax: i64) -> Option<Option<[i64; 4]>> {
+    for w in (0..=wmax).flat_map(|w| [w, -w]).skip(1) {
+        let s = (a - w) as i128;
+        let n = s.pow(3) - (b as i128 - (w as i128).pow(3));
+        if n % 3 != 0 {
+            continue;
+        }
+        let n = n / 3;
+        if n == 0 {
+            if s != 0 {
+                return Some(Some(sorted4([w, s as i64, 1, -1])));
+            }
+            continue;
+        }
+        let abs = u64::try_from(n.unsigned_abs()).ok()?;
+        for d in divisors(abs) {
+            for d in [d as i128, -(d as i128)] {
+                // x + y = d, so z = s - d and (y+z) + (z+x) = 2s - d.
+                let Ok(sum) = i64::try_from(2 * s - d) else {
+                    continue;
+                };
+                if let Some((v, u)) = pair(sum, n / d) {
+                    let t = [w as i128, s - d, s - v as i128, s - u as i128];
+                    if let Ok(t) = t
+                        .map(i64::try_from)
+                        .into_iter()
+                        .collect::<Result<Vec<_>, _>>()
+                    {
+                        return Some(Some(sorted4([t[0], t[1], t[2], t[3]])));
+                    }
+                }
+            }
+        }
+    }
+    Some(None)
+}
+
+fn sorted4(mut s: [i64; 4]) -> [i64; 4] {
+    s.sort_unstable();
+    s
 }
 
 /// Fewest nonzero integer charges with sum `a` and cube sum `b`.
@@ -625,5 +792,21 @@ mod tests {
         let padded = [[-5, 0, 4, 4], [0, 1, 1, 1]];
         assert_eq!(all_quadruples(3, 3, 1399), padded);
         assert_eq!(all_quadruples(3, 3, 1400), [four, padded[0], padded[1]]);
+    }
+
+    /// Unbounded in three charges: finds what the pair search at
+    /// `|p| <= 60` misses, and nothing where mod 27 forbids four.
+    #[test]
+    fn sweep_finds_large_four_neutrino_completions() {
+        assert!(matches!(
+            min_singlets(-44, -4772, 60, 2_000),
+            Some(MinSinglets::FourOrFive(_))
+        ));
+        assert_eq!(sweep_four(-44, -4772, 220), Some(None));
+        let four = sweep_four(-44, -4772, 221).unwrap().unwrap();
+        assert_eq!(four, [-328, -328, 221, 391]);
+        assert_eq!(sweep_four(-5, -5, 3_000), Some(None));
+        assert_eq!(divisors(360).len(), 24);
+        assert!(is_prime(18_446_744_073_709_551_557));
     }
 }

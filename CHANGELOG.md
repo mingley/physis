@@ -34,6 +34,16 @@ The project keeps `unsafe`-free pure Rust and honest epistemic tags.
 
 ### Theory
 
+- `anomaly_atlas` now settles most of the sterile-neutrino cases it
+  previously left open. Of the 8.25% of assignments at charge bound 10 that
+  were undecided between four and five neutrinos, 5.77 percentage points now
+  have a checked four-neutrino witness. Some witnesses need charges over
+  1,000 digits long. The new `sweep_four` fixes one charge and factors for
+  the other three, and an optional PARI script solves the pair-sum Pell
+  equations. 2.48% stay open with no local obstruction. No lab claim or
+  verdict changes.
+  [Four against five](docs/research/sterile-neutrino-count/RESULT.md#settling-four-against-five)
+
 - **Second pass over claims that could not fail.** `gut.sm-embedding`,
   `gut.charge-quantization` and `gut.weinberg-angle` read the SM table or a
   flag; they now use a generation built from the weights of the SU(5) `5`.

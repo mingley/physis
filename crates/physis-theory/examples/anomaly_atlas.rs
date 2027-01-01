@@ -1,7 +1,7 @@
 //! Count anomaly-free `U(1)_F` assignments and the sterile neutrinos they need.
 use physis_theory::anomaly_atlas::{
     all_quadruples, all_triples, anomalies, atlas, four_excluded_mod_27, min_singlets, primitive,
-    residual_counts, witnesses, MinSinglets, YF2,
+    residual_counts, sweep_four, witnesses, MinSinglets, YF2,
 };
 use std::process::ExitCode;
 use std::time::Instant;
@@ -12,6 +12,7 @@ fn main() -> ExitCode {
     match (args.first().map(String::as_str), number(1), number(2)) {
         (Some("atlas"), Some(q @ 1..=20), None) => table(q),
         (Some("singlets"), Some(q @ 1..=20), None) => singlets(q),
+        (Some("sweep"), Some(q @ 1..=20), Some(w @ 1..=1_000_000)) => sweep(q, w),
         (Some("four"), Some(a), Some(b)) => {
             let Some(h @ 0..=100_000) = number(3) else {
                 return usage();
@@ -135,7 +136,66 @@ fn singlets(qmax: i64) {
     }
 }
 
+/// Retry every undecided residual with one charge up to `wmax`, others unbounded.
+fn sweep(qmax: i64, wmax: i64) {
+    let scans: Vec<_> = (0..=qmax).map(|q| residual_counts(q, YF2)).collect();
+    let undecided: Vec<_> = primitive(&scans)
+        .into_iter()
+        .filter(|&((a, b), _)| (a, b) >= (-a, -b))
+        .filter(|&((a, b), _)| {
+            matches!(
+                min_singlets(-a, -b, 60, 2_000),
+                Some(MinSinglets::FourOrFive(_))
+            )
+        })
+        .collect();
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    let found = std::sync::Mutex::new(Vec::new());
+    let workers = std::thread::available_parallelism().map_or(1, |n| n.get());
+    std::thread::scope(|scope| {
+        for _ in 0..workers {
+            scope.spawn(|| loop {
+                let i = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                let Some(&((a, b), n)) = undecided.get(i) else {
+                    break;
+                };
+                let four = sweep_four(-a, -b, wmax).expect("products stay within u64");
+                if let Some(s) = four {
+                    let cubes: i128 = s.iter().map(|&x| (x as i128).pow(3)).sum();
+                    assert_eq!((s.iter().sum::<i64>(), cubes), (-a, -b as i128));
+                }
+                found
+                    .lock()
+                    .expect("a worker panicked")
+                    .push(((a, b), n, four));
+            });
+        }
+    });
+    let mut found = found.into_inner().expect("a worker panicked");
+    found.sort();
+    let (mut models, mut residuals, mut smallest) = (0u64, 0usize, 0i64);
+    for (r, n, four) in &found {
+        match four {
+            Some(s) => {
+                models += n;
+                residuals += 1;
+                smallest = smallest.max(s.iter().map(|x| x.abs()).min().unwrap_or(0));
+            }
+            None => println!("unresolved {} {} {n}", r.0, r.1),
+        }
+    }
+    let total: u64 = found.iter().map(|x| x.1).sum();
+    println!(
+        "qmax {qmax}, one charge up to {wmax}: four neutrinos found for {models} of {total} \
+         undecided assignments ({residuals} of {} residuals); largest smallest charge {smallest}",
+        found.len()
+    );
+}
+
 fn usage() -> ExitCode {
-    eprintln!("use atlas <qmax 1..20>, singlets <qmax 1..20>, or four <sum> <cube sum> <height>");
+    eprintln!(
+        "use atlas <qmax 1..20>, singlets <qmax 1..20>, sweep <qmax 1..20> <wmax>, \
+         or four <sum> <cube sum> <height>"
+    );
     ExitCode::FAILURE
 }
